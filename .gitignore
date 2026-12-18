@@ -1,0 +1,19 @@
+# Dependencias
+node_modules/
+# Variables de entorno
+.env
+.env.*
+!.env.example
+# Builds, reportes y entregas generadas
+dist/
+coverage/
+playwright-report/
+test-results/
+*.zip
+# Logs
+*.log
+# Sistema operativo y editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

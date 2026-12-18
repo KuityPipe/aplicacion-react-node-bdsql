@@ -1,0 +1,2 @@
+#Detecta solo qué archivos son texto
+* text=auto eol=lf

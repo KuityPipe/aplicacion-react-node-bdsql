@@ -17,5 +17,14 @@ export function createPostsRepository(pool) {
       );
       return rows[0];
     },
+
+    /** Borra un post y lo devuelve; si no existía, devuelve null. */
+    async remove(id) {
+      const { rows } = await pool.query(
+        'DELETE FROM posts WHERE id = $1 RETURNING id, nombre, descripcion',
+        [id],
+      );
+      return rows[0] ?? null;
+    },
   };
 }

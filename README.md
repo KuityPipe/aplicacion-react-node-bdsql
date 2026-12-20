@@ -2,7 +2,7 @@
 
 Challenge técnico de práctica: una aplicación para crear, listar, filtrar y eliminar posts (nombre y descripción), con React y Redux en el frontend, una API JSON en Node.js y PostgreSQL como base de datos.
 
-> **Estado:** Fase 2 lista: API de posts (listar, crear y borrar) con Express y PostgreSQL. La interfaz llega en la Fase 3.
+> **Estado:** Fase 3 lista: la aplicación está completa. Se pueden listar, crear, eliminar y filtrar posts por nombre.
 
 ## Requisitos
 
@@ -50,13 +50,21 @@ npm run db:setup
 
 Crea el rol `posts_app`, la base `posts_db`, la tabla `posts` y 5 posts de prueba. Puedes correrlo las veces que quieras: siempre deja la base en el mismo estado.
 
-Para levantar la API:
+Para usar la aplicación, levanta la API y la interfaz, cada una en su terminal:
 
 ```bash
-npm run dev -w backend
+npm run dev -w backend    # Terminal 1: API en http://localhost:3000
+npm run dev -w frontend   # Terminal 2: interfaz en http://localhost:5173
 ```
 
-Queda en `http://localhost:3000` y se reinicia sola al guardar cambios.
+Abre `http://localhost:5173`. En desarrollo, Vite reenvía las rutas `/api` a la API, así que no hace falta configurar CORS.
+
+## Uso
+
+- **Listar:** la lista completa se pide una sola vez cada vez que se carga la página.
+- **Crear:** nombre y descripción son obligatorios, con un máximo de 100 y 500 caracteres. Se permiten nombres repetidos.
+- **Eliminar:** no pide confirmación. Si el post ya no existía, se quita de la lista y se muestra un aviso.
+- **Filtrar:** busca por nombre al presionar "Buscar" o Enter. No distingue mayúsculas ni considera los espacios de los bordes, pero las tildes sí cuentan. Con el filtro vacío se ven todos.
 
 ## API
 
@@ -78,21 +86,24 @@ Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "...
 
 ## Scripts
 
-| Comando                  | Qué hace                                         |
-| ------------------------ | ------------------------------------------------ |
-| `npm run db:setup`       | Prepara la base de datos local.                  |
-| `npm run dev -w backend` | Levanta la API y la reinicia al guardar cambios. |
-| `npm run lint`           | Revisa el código con ESLint.                     |
-| `npm run format`         | Formatea el código con Prettier.                 |
-| `npm run format:check`   | Comprueba el formato sin cambiar nada.           |
+| Comando                     | Qué hace                                            |
+| --------------------------- | --------------------------------------------------- |
+| `npm run db:setup`          | Prepara la base de datos local.                     |
+| `npm run dev -w backend`    | Levanta la API y la reinicia al guardar cambios.    |
+| `npm run dev -w frontend`   | Levanta la interfaz en `http://localhost:5173`.     |
+| `npm run build -w frontend` | Genera la versión de producción en `frontend/dist`. |
+| `npm run lint`              | Revisa el código con ESLint.                        |
+| `npm run format`            | Formatea el código con Prettier.                    |
+| `npm run format:check`      | Comprueba el formato sin cambiar nada.              |
 
 ## Problemas frecuentes
 
-| Mensaje                                | Solución                                                                           |
-| -------------------------------------- | ---------------------------------------------------------------------------------- |
-| `EBADENGINE`                           | Usa Node 26 (con nvm: `nvm use`).                                                  |
-| `No existe backend/.env`               | Copia `backend/.env.example` a `backend/.env`.                                     |
-| `La contraseña no coincide`            | Revisa las contraseñas en `backend/.env`.                                          |
-| `PostgreSQL no está corriendo`         | Inicia el servicio de PostgreSQL.                                                  |
-| `EADDRINUSE`                           | El puerto 3000 está ocupado: cierra la otra API o cambia `PORT` en `backend/.env`. |
-| `npm.ps1` no se puede cargar (Windows) | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`                              |
+| Mensaje                                          | Solución                                                                           |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
+| `EBADENGINE`                                     | Usa Node 26 (con nvm: `nvm use`).                                                  |
+| `No existe backend/.env`                         | Copia `backend/.env.example` a `backend/.env`.                                     |
+| `La contraseña no coincide`                      | Revisa las contraseñas en `backend/.env`.                                          |
+| `PostgreSQL no está corriendo`                   | Inicia el servicio de PostgreSQL.                                                  |
+| `EADDRINUSE`                                     | El puerto 3000 está ocupado: cierra la otra API o cambia `PORT` en `backend/.env`. |
+| `No se pudo conectar con la API.` (en la página) | La API no está corriendo: levántala con `npm run dev -w backend`.                  |
+| `npm.ps1` no se puede cargar (Windows)           | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`                              |

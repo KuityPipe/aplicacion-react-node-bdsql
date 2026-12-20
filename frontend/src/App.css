@@ -20,3 +20,22 @@
 .posts-table th {
   background: #f6f8fa;
 }
+
+.post-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.post-form input {
+  flex: 1;
+  min-width: 10rem;
+  padding: 0.4rem;
+}
+
+.form-error {
+  flex-basis: 100%;
+  margin: 0;
+  color: #cf222e;
+}

@@ -1,6 +1,6 @@
 // Estado de los posts en Redux: lista, estado de carga y error. Toca: el store y la API.
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { fetchAllPosts } from '../../api/postsApi.js';
+import { createPost, fetchAllPosts } from '../../api/postsApi.js';
 
 /** Pide la lista completa, solo si nunca se pidió. */
 export const fetchPosts = createAsyncThunk(
@@ -11,6 +11,11 @@ export const fetchPosts = createAsyncThunk(
     // ya no es 'idle', así que el thunk no corre y no hay segunda llamada.
     condition: (_, { getState }) => getState().posts.status === 'idle',
   },
+);
+
+/** Crea un post en la API. El post creado se agrega a la lista, sin volver a pedirla. */
+export const addPost = createAsyncThunk('posts/add', (input) =>
+  createPost(input),
 );
 
 const initialState = {
@@ -38,6 +43,10 @@ const postsSlice = createSlice({
       .addCase(fetchPosts.rejected, (state, action) => {
         state.status = 'failed';
         state.error = action.error.message;
+      })
+      // La respuesta del POST trae el post con su id: va al final, como en la lista de la API.
+      .addCase(addPost.fulfilled, (state, action) => {
+        state.items.push(action.payload);
       });
   },
 });

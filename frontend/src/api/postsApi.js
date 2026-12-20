@@ -20,3 +20,12 @@ async function request(url, options) {
 export function fetchAllPosts() {
   return request(POSTS_URL);
 }
+
+/** POST /api/posts: crea un post y devuelve el post creado, con su id. */
+export function createPost(input) {
+  return request(POSTS_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+}

@@ -1,6 +1,7 @@
-// Pantalla principal: lista y formulario. Toca: el store (pide la lista al cargar).
+// Pantalla principal: filtro, lista y formulario. Toca: el store (pide la lista al cargar).
 import { useEffect } from 'react';
 import { useDispatch } from 'react-redux';
+import PostFilter from './features/posts/PostFilter.jsx';
 import PostForm from './features/posts/PostForm.jsx';
 import PostList from './features/posts/PostList.jsx';
 import { fetchPosts } from './features/posts/postsSlice.js';
@@ -17,6 +18,7 @@ export default function App() {
   return (
     <main className="app">
       <h1>Posts</h1>
+      <PostFilter />
       <PostList />
       <PostForm />
     </main>

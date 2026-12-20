@@ -1,4 +1,4 @@
-// Tabla de posts con sus estados y el borrado. Toca: el store (lee y despacha removePost).
+// Tabla de posts con sus estados, el filtro y el borrado. Toca: el store (lee y despacha removePost).
 import { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import PostRow from './PostRow.jsx';
@@ -7,11 +7,13 @@ import {
   selectPosts,
   selectPostsError,
   selectPostsStatus,
+  selectVisiblePosts,
 } from './postsSlice.js';
 
 export default function PostList() {
   const dispatch = useDispatch();
-  const posts = useSelector(selectPosts);
+  const allPosts = useSelector(selectPosts);
+  const posts = useSelector(selectVisiblePosts);
   const status = useSelector(selectPostsStatus);
   const error = useSelector(selectPostsError);
   const [notice, setNotice] = useState(null);
@@ -36,6 +38,15 @@ export default function PostList() {
   if (status === 'failed') {
     return <p role="alert">No se pudo cargar la lista: {error}</p>;
   }
+
+  // Distingue "no hay ninguno" de "hay, pero el filtro no encontró ninguno".
+  let emptyMessage = null;
+  if (allPosts.length === 0) {
+    emptyMessage = 'No hay posts.';
+  } else if (posts.length === 0) {
+    emptyMessage = 'No hay posts que coincidan.';
+  }
+
   return (
     <>
       {notice && (
@@ -43,8 +54,8 @@ export default function PostList() {
           {notice}
         </p>
       )}
-      {posts.length === 0 ? (
-        <p>No hay posts.</p>
+      {emptyMessage ? (
+        <p>{emptyMessage}</p>
       ) : (
         <table className="posts-table">
           <thead>

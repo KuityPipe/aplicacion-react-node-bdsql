@@ -1,5 +1,9 @@
-// Estado de los posts en Redux: lista, estado de carga y error. Toca: el store y la API.
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+// Estado de los posts en Redux: lista, carga, error y filtro. Toca: el store y la API.
+import {
+  createAsyncThunk,
+  createSelector,
+  createSlice,
+} from '@reduxjs/toolkit';
 import { createPost, deletePost, fetchAllPosts } from '../../api/postsApi.js';
 
 /** Pide la lista completa, solo si nunca se pidió. */
@@ -40,12 +44,18 @@ const initialState = {
   // idle: nunca se pidió · loading: pidiendo · succeeded: llegó · failed: falló
   status: 'idle',
   error: null,
+  // Texto del filtro ya aplicado (sin espacios en los bordes). Vacío: se ven todos.
+  filter: '',
 };
 
 const postsSlice = createSlice({
   name: 'posts',
   initialState,
-  reducers: {},
+  reducers: {
+    setFilter(state, action) {
+      state.filter = action.payload;
+    },
+  },
   extraReducers: (builder) => {
     // Redux Toolkit usa Immer: se escribe como si se modificara el estado, pero crea uno nuevo.
     builder
@@ -78,9 +88,26 @@ const postsSlice = createSlice({
   },
 });
 
+export const { setFilter } = postsSlice.actions;
 export default postsSlice.reducer;
 
 // Selectores: cómo leen los componentes este estado.
 export const selectPosts = (state) => state.posts.items;
 export const selectPostsStatus = (state) => state.posts.status;
 export const selectPostsError = (state) => state.posts.error;
+export const selectFilter = (state) => state.posts.filter;
+
+/** Posts cuyo nombre contiene el filtro, sin importar mayúsculas. Las tildes sí cuentan. */
+export const selectVisiblePosts = createSelector(
+  [selectPosts, selectFilter],
+  // createSelector recuerda el resultado: solo vuelve a filtrar si cambian la lista o el filtro.
+  (posts, filter) => {
+    const term = filter.toLocaleLowerCase('es');
+    if (term === '') {
+      return posts;
+    }
+    return posts.filter((post) =>
+      post.nombre.toLocaleLowerCase('es').includes(term),
+    );
+  },
+);

@@ -32,6 +32,17 @@
   color: #cf222e;
 }
 
+.post-filter {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.post-filter input {
+  flex: 1;
+  padding: 0.4rem;
+}
+
 .post-form {
   display: flex;
   flex-wrap: wrap;

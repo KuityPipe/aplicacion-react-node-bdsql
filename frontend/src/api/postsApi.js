@@ -1,0 +1,22 @@
+// Llamadas HTTP a la API de posts. Toca: fetch y el formato de errores de la API.
+const POSTS_URL = '/api/posts';
+
+/** Hace la petición y devuelve el JSON. Si algo falla, lanza un Error con un mensaje para mostrar. */
+async function request(url, options) {
+  let response;
+  try {
+    response = await fetch(url, options);
+  } catch {
+    throw new Error('No se pudo conectar con la API.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(data?.error?.message ?? 'No se pudo conectar con la API.');
+  }
+  return data;
+}
+
+/** GET /api/posts: la lista completa. */
+export function fetchAllPosts() {
+  return request(POSTS_URL);
+}

@@ -21,6 +21,17 @@
   background: #f6f8fa;
 }
 
+/* La columna Acción solo ocupa el ancho del botón. */
+.posts-table td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.list-notice {
+  margin: 0 0 0.5rem;
+  color: #cf222e;
+}
+
 .post-form {
   display: flex;
   flex-wrap: wrap;

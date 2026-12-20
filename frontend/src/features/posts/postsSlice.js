@@ -1,6 +1,6 @@
 // Estado de los posts en Redux: lista, estado de carga y error. Toca: el store y la API.
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
-import { createPost, fetchAllPosts } from '../../api/postsApi.js';
+import { createPost, deletePost, fetchAllPosts } from '../../api/postsApi.js';
 
 /** Pide la lista completa, solo si nunca se pidió. */
 export const fetchPosts = createAsyncThunk(
@@ -17,6 +17,23 @@ export const fetchPosts = createAsyncThunk(
 export const addPost = createAsyncThunk('posts/add', (input) =>
   createPost(input),
 );
+
+/** Borra un post en la API. Si falla, conserva el status para saber si fue un 404. */
+export const removePost = createAsyncThunk(
+  'posts/remove',
+  async (id, { rejectWithValue }) => {
+    try {
+      return await deletePost(id);
+    } catch (error) {
+      return rejectWithValue({ status: error.status, message: error.message });
+    }
+  },
+);
+
+/** Quita un post de la lista por su id. */
+function removeFromList(state, id) {
+  state.items = state.items.filter((post) => post.id !== id);
+}
 
 const initialState = {
   items: [],
@@ -47,6 +64,16 @@ const postsSlice = createSlice({
       // La respuesta del POST trae el post con su id: va al final, como en la lista de la API.
       .addCase(addPost.fulfilled, (state, action) => {
         state.items.push(action.payload);
+      })
+      // action.meta.arg es el id con que se llamó a removePost.
+      .addCase(removePost.fulfilled, (state, action) => {
+        removeFromList(state, action.meta.arg);
+      })
+      // Un 404 significa que el post ya no está en la base: tampoco debe quedar en la lista.
+      .addCase(removePost.rejected, (state, action) => {
+        if (action.payload?.status === 404) {
+          removeFromList(state, action.meta.arg);
+        }
       });
   },
 });

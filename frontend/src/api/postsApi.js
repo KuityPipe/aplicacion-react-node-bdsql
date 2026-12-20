@@ -11,7 +11,12 @@ async function request(url, options) {
   }
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(data?.error?.message ?? 'No se pudo conectar con la API.');
+    const error = new Error(
+      data?.error?.message ?? 'No se pudo conectar con la API.',
+    );
+    // El status permite distinguir casos, como un 404 al borrar.
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -28,4 +33,9 @@ export function createPost(input) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   });
+}
+
+/** DELETE /api/posts/:id: borra un post y devuelve el post borrado. */
+export function deletePost(id) {
+  return request(`${POSTS_URL}/${id}`, { method: 'DELETE' });
 }

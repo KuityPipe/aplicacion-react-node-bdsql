@@ -8,5 +8,14 @@ export function createPostsRepository(pool) {
       );
       return rows;
     },
+
+    /** Inserta un post y lo devuelve con su id. Los valores viajan como parámetros, nunca dentro del SQL. */
+    async create({ nombre, descripcion }) {
+      const { rows } = await pool.query(
+        'INSERT INTO posts (nombre, descripcion) VALUES ($1, $2) RETURNING id, nombre, descripcion',
+        [nombre, descripcion],
+      );
+      return rows[0];
+    },
   };
 }

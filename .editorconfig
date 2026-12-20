@@ -1,0 +1,18 @@
+# Formato base para cualquier editor; Prettier también lo lee.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Prettier no formatea SQL: se mantiene su sangría de 4.
+[*.sql]
+indent_size = 4
+
+# En Markdown, dos espacios al final son un salto de línea.
+[*.md]
+trim_trailing_whitespace = false

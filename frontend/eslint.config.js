@@ -17,5 +17,9 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
+    rules: {
+      // Avisa si se escribe '${x}' con comillas en vez de backticks.
+      'no-template-curly-in-string': 'error',
+    },
   },
 ])

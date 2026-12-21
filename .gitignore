@@ -11,6 +11,11 @@ coverage/
 playwright-report/
 test-results/
 *.zip
+# Python: entorno virtual y cachés
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
 # Logs
 *.log
 # Sistema operativo y editor

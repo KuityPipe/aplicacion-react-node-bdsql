@@ -1,0 +1,2 @@
+# Ruff: formato y lint del código Python. src indica que api_client es un módulo propio de esta carpeta.
+src = ["."]

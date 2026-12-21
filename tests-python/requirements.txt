@@ -1,0 +1,5 @@
+# Dependencias de los tests de la API en Python. Instalar con: pip install -r tests-python/requirements.txt
+pytest==9.2.0
+requests==2.34.2
+# Formato y lint del código Python
+ruff==0.17.8

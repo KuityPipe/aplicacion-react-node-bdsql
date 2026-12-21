@@ -2,13 +2,14 @@
 
 Challenge técnico de práctica: una aplicación para crear, listar, filtrar y eliminar posts (nombre y descripción), con React y Redux en el frontend, una API JSON en Node.js y PostgreSQL como base de datos.
 
-> **Rama `mejora`:** la misma aplicación de `main`, con TypeScript, 132 tests automatizados en cinco niveles, cobertura medida, Docker Compose y CI en GitHub Actions. La versión base, tal como pide el enunciado, está en la rama `main`.
+> **Rama `mejora`:** la misma aplicación de `main`, con TypeScript, la API migrada de Express a NestJS 12, 138 tests automatizados en cinco niveles, cobertura medida, Docker Compose y CI en GitHub Actions. La versión base, tal como pide el enunciado, está en la rama `main`.
 
 ## Qué agrega esta rama
 
 | Mejora     | Detalle                                                                                                                                            |
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript | Backend y frontend. Node 26 ejecuta los `.ts` del backend directamente, sin paso de build.                                                         |
+| TypeScript | Backend y frontend. La API de NestJS se compila con `tsc`; `db:setup` y los tests corren el TypeScript directo.                                    |
+| NestJS     | La API pasó de Express a NestJS 12 con el mismo contrato: los tests de pytest y Playwright no cambiaron.                                           |
 | Tests      | Unitarios, de integración, de componentes, end-to-end (Playwright) y de contrato de la API (pytest).                                               |
 | Docker     | `docker compose up --build` levanta base, API e interfaz.                                                                                          |
 | CI         | GitHub Actions corre formato, lint, tipos, todos los tests con cobertura, el build y Docker en cada push, y puede mandar el análisis a SonarCloud. |
@@ -20,7 +21,7 @@ Challenge técnico de práctica: una aplicación para crear, listar, filtrar y e
 ```mermaid
 flowchart LR
   N["Navegador<br>React + Redux"] -->|"pide /api/posts"| V["Vite :5173 en desarrollo<br>nginx :8080 en Docker"]
-  V -->|"reenvía /api"| A["API Express :3000<br>valida y responde JSON"]
+  V -->|"reenvía /api"| A["API NestJS :3000<br>valida y responde JSON"]
   A -->|"SQL con parámetros"| D[("PostgreSQL<br>posts_db")]
 ```
 
@@ -290,19 +291,19 @@ Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "...
 
 ## Tests
 
-| Nivel               | Herramienta                     | Tests | Qué prueba                                                          | Comando                               |
-| ------------------- | ------------------------------- | ----- | ------------------------------------------------------------------- | ------------------------------------- |
-| Unitarios (backend) | Vitest y supertest              | 63    | Validación, configuración y capa HTTP con un repositorio en memoria | `npm run test:unit -w backend`        |
-| Integración         | Vitest, supertest y PostgreSQL  | 13    | La API contra una base real, `posts_test`                           | `npm run test:integration -w backend` |
-| Componentes         | Vitest, Testing Library y jsdom | 24    | La pantalla completa con una API falsa                              | `npm run test -w frontend`            |
-| End-to-end          | Playwright (Chromium)           | 9     | Interfaz, API y base reales, con la base `posts_e2e`                | `npm run test:e2e`                    |
-| Contrato de la API  | pytest y requests               | 23    | La API desde afuera, como cualquier cliente HTTP                    | `pytest tests-python`                 |
+| Nivel               | Herramienta                         | Tests | Qué prueba                                                                   | Comando                               |
+| ------------------- | ----------------------------------- | ----- | ---------------------------------------------------------------------------- | ------------------------------------- |
+| Unitarios (backend) | Vitest, supertest y @nestjs/testing | 67    | Validación, configuración, capa HTTP con un repositorio en memoria y apagado | `npm run test:unit -w backend`        |
+| Integración         | Vitest, supertest y PostgreSQL      | 15    | La API de Nest contra una base real, `posts_test`                            | `npm run test:integration -w backend` |
+| Componentes         | Vitest, Testing Library y jsdom     | 24    | La pantalla completa con una API falsa                                       | `npm run test -w frontend`            |
+| End-to-end          | Playwright (Chromium)               | 9     | Interfaz, API y base reales, con la base `posts_e2e`                         | `npm run test:e2e`                    |
+| Contrato de la API  | pytest y requests                   | 23    | La API desde afuera, como cualquier cliente HTTP                             | `pytest tests-python`                 |
 
 `npm test` corre los tres primeros niveles. Ningún test toca `posts_db`: integración y E2E usan sus propias bases, y pytest borra los posts que crea.
 
 ### Cobertura
 
-`npm run test:coverage` corre los tres primeros niveles midiendo qué parte del código ejecutan, y falla si la cobertura baja de los mínimos: 90 % de líneas y sentencias, 95 % de funciones y 80 % de ramas. Hoy está sobre 96 % de líneas en el backend y en el frontend. El detalle queda en `backend/coverage/index.html` y `frontend/coverage/index.html`; ábrelos en el navegador para ver, línea por línea, qué código no prueba ningún test.
+`npm run test:coverage` corre los tres primeros niveles midiendo qué parte del código ejecutan, y falla si la cobertura baja de los mínimos: 90 % de líneas y sentencias, 95 % de funciones y 80 % de ramas. Hoy está sobre 95 % de líneas en el backend y en el frontend. El detalle queda en `backend/coverage/index.html` y `frontend/coverage/index.html`; ábrelos en el navegador para ver, línea por línea, qué código no prueba ningún test.
 
 ### SonarCloud
 
@@ -325,7 +326,7 @@ Cada requisito del enunciado y los tests que lo verifican:
 | Listar                                                        | `PostList.tsx`, `GET /api/posts`        | Componentes "listar", integración `GET`, pytest `TestListPosts`, E2E "posts de prueba"                               |
 | Filtrar por nombre localmente                                 | `selectVisiblePosts` en `postsSlice.ts` | Componentes "filtrar", `postsSlice.test.ts`, E2E "filtra… sin volver a llamar a la API"                              |
 | Estructura Formulario, Filtro y Lista                         | `PostForm`, `PostFilter`, `PostList`    | Componentes y E2E, que los encuentran por su rol y su etiqueta                                                       |
-| API JSON: crear y eliminar devuelven el post, listar todos    | `backend/src/posts/posts.routes.ts`     | Unitarios `app.test.ts`, integración y pytest                                                                        |
+| API JSON: crear y eliminar devuelven el post, listar todos    | `backend/src/posts/posts.controller.ts` | Unitarios `app.test.ts`, integración y pytest                                                                        |
 | PostgreSQL                                                    | `backend/db/schema.sql`                 | Integración, incluidas las restricciones `CHECK` y `varchar` sin pasar por la API                                    |
 | Una sola llamada a la lista por carga de la vista             | `condition` de `fetchPosts`             | Componentes "pide la lista una sola vez… StrictMode", E2E "una sola vez por cada carga"                              |
 | Nombres: JSON y JS en camelCase, snake_case donde corresponde | Todo el código                          | ESLint y Prettier; los tests en Python usan snake_case, como Ruby                                                    |
@@ -333,7 +334,7 @@ Cada requisito del enunciado y los tests que lo verifican:
 ## Decisiones técnicas
 
 - **TypeScript 6 y no 7.** TypeScript 7 es el compilador reescrito en Go, y typescript-eslint todavía exige una versión menor que 6.1.
-- **Sin build en el backend.** Node 26 quita los tipos y ejecuta el `.ts`. Por eso solo se usa sintaxis que se puede borrar (`erasableSyntaxOnly`) y `tsc` solo revisa tipos.
+- **Build solo para la API.** NestJS necesita compilar sus decoradores, así que `npm run build -w backend` genera `dist/` con `tsc`. `db:setup`, los tests y `npm run dev` siguen sin paso de build: los dos primeros con Node directo y el último con tsx.
 - **Clave del administrador aparte.** `backend/.env.setup` solo lo lee `db:setup`; la API trabaja con el rol `posts_app`, de mínimos privilegios. En Docker pasa lo mismo: solo el servicio `setup` recibe la clave.
 - **Tests contra una base real.** Un repositorio en memoria no detecta ids generados, restricciones ni problemas de codificación. Integración y E2E usan bases propias para no borrar datos de desarrollo.
 - **Sin reintentos en Playwright.** Un test que a veces falla se arregla; reintentarlo esconde el problema.
@@ -344,21 +345,23 @@ Cada requisito del enunciado y los tests que lo verifican:
 
 Son los mismos en Linux y en Windows.
 
-| Comando                               | Qué hace                                           |
-| ------------------------------------- | -------------------------------------------------- |
-| `npm run db:setup`                    | Prepara la base de datos local.                    |
-| `npm run dev -w backend`              | Levanta la API y la reinicia al guardar cambios.   |
-| `npm run dev -w frontend`             | Levanta la interfaz en `http://localhost:5173`.    |
-| `npm run build -w frontend`           | Revisa tipos y genera la versión de producción.    |
-| `npm test`                            | Tests unitarios, de integración y de componentes.  |
-| `npm run test:coverage`               | Los mismos tests, con cobertura y mínimos.         |
-| `npm run test:unit -w backend`        | Solo los unitarios del backend, sin base de datos. |
-| `npm run test:integration -w backend` | Solo los de integración, contra `posts_test`.      |
-| `npm run test:e2e`                    | Tests end-to-end con Playwright.                   |
-| `npm run typecheck`                   | Revisa los tipos de todos los workspaces.          |
-| `npm run lint`                        | Revisa el código con ESLint.                       |
-| `npm run format`                      | Formatea el código con Prettier.                   |
-| `npm run format:check`                | Comprueba el formato sin cambiar nada.             |
+| Comando                               | Qué hace                                                 |
+| ------------------------------------- | -------------------------------------------------------- |
+| `npm run db:setup`                    | Prepara la base de datos local.                          |
+| `npm run dev -w backend`              | Levanta la API con tsx y la reinicia al guardar cambios. |
+| `npm run build -w backend`            | Compila la API a `backend/dist`.                         |
+| `npm run start -w backend`            | Corre la API compilada (después de `build`).             |
+| `npm run dev -w frontend`             | Levanta la interfaz en `http://localhost:5173`.          |
+| `npm run build -w frontend`           | Revisa tipos y genera la versión de producción.          |
+| `npm test`                            | Tests unitarios, de integración y de componentes.        |
+| `npm run test:coverage`               | Los mismos tests, con cobertura y mínimos.               |
+| `npm run test:unit -w backend`        | Solo los unitarios del backend, sin base de datos.       |
+| `npm run test:integration -w backend` | Solo los de integración, contra `posts_test`.            |
+| `npm run test:e2e`                    | Tests end-to-end con Playwright.                         |
+| `npm run typecheck`                   | Revisa los tipos de todos los workspaces.                |
+| `npm run lint`                        | Revisa el código con ESLint.                             |
+| `npm run format`                      | Formatea el código con Prettier.                         |
+| `npm run format:check`                | Comprueba el formato sin cambiar nada.                   |
 
 ## Problemas frecuentes
 
@@ -371,6 +374,7 @@ Son los mismos en Linux y en Windows.
 | `Faltan variables: ... En local van en ...`      | Crea el archivo que indica el mensaje a partir de su `.example`, con los pasos de tu sistema. |
 | `La contraseña no coincide`                      | Revisa `DB_ADMIN_PASSWORD` en `backend/.env.setup` y `DB_PASSWORD` en `backend/.env`.         |
 | `EADDRINUSE`                                     | El puerto 3000 está ocupado: cierra la otra API o cambia `PORT` en `backend/.env`.            |
+| `Cannot find module ... dist/main.js`            | Falta compilar la API: corre `npm run build -w backend` antes de `npm run start -w backend`.  |
 | `No se pudo conectar con la API.` (en la página) | La API no está corriendo: levántala con `npm run dev -w backend`.                             |
 | `No se pudo preparar la base de pruebas`         | Los tests de integración necesitan PostgreSQL corriendo y `backend/.env.setup` completo.      |
 | `Executable doesn't exist` (Playwright)          | Falta Chromium: instálalo con el comando de Playwright de tu sistema.                         |
@@ -397,6 +401,24 @@ Son los mismos en Linux y en Windows.
 | El firewall pregunta al levantar la API       | Puedes cancelar: la app usa `localhost`, que funciona igual.            |
 | `docker` no responde                          | Abre Docker Desktop y espera a que diga que está corriendo.             |
 
-## Pendiente
+## Migración a NestJS
 
-- **Migración a NestJS:** va en una rama aparte, `nestjs`, para que esta siga sin paso de build. Los tests de pytest y Playwright sirven de red de seguridad.
+La API pasó de Express a NestJS 12 sin cambiar su contrato. La prueba: los tests de contrato (pytest), los E2E (Playwright) y los tests de capa HTTP son los mismos que con Express y pasan sin cambios en sus casos. La versión con Express queda en el historial: es el commit anterior a `refactor(api): migrar la API de Express a NestJS`.
+
+| Pieza              | Antes, con Express                     | Ahora, con NestJS                                                    |
+| ------------------ | -------------------------------------- | -------------------------------------------------------------------- |
+| Rutas              | `posts.routes.ts` con un `Router`      | `PostsController` y `HealthController` con decoradores               |
+| Validación         | Funciones llamadas en cada ruta        | Pipes (`PostInputPipe`, `PostIdPipe`) con las mismas funciones       |
+| Errores            | Middleware de 4 parámetros             | Filtro global `ApiExceptionFilter`, con el mismo formato             |
+| Dependencias       | `createApp({ postsRepository, … })`    | Módulos y proveedores de Nest, con tokens e `@Inject`                |
+| Pool de PostgreSQL | Creado en `server.ts`                  | `DatabaseModule`, que lo comprueba al arrancar y lo cierra al apagar |
+| Apagado ordenado   | `server.close()` y `pool.end()` a mano | `enableShutdownHooks()` y los hooks del módulo de la base            |
+| Tests de capa HTTP | `request(createApp(...))`              | `Test.createTestingModule` con `overrideProvider`                    |
+
+Decisiones:
+
+- **Sin `emitDecoratorMetadata`.** Cada dependencia se inyecta con `@Inject(TOKEN)`, así Nest no necesita los tipos del constructor. Eso permite que Vitest y tsx corran el código sin un compilador especial.
+- **`/api` en cada controlador y no `setGlobalPrefix`.** Con el prefijo global, una ruta fuera de `/api` respondía el 404 en HTML de Express; así, cualquier ruta inexistente responde el JSON de siempre.
+- **`abortOnError: false`.** Si la base no responde al arrancar, el error llega a `main.ts`, que escribe `No se pudo iniciar la API` y sale con código 1, en vez de que Nest corte el proceso.
+- **Código de salida al apagar.** Fuera de Docker, Nest vuelve a emitir la señal al terminar, así que el proceso sale con 143 (128 + 15, SIGTERM), lo normal para un proceso detenido por señal. En Docker, como PID 1, sale con 0. En los dos casos los hooks de apagado corren antes.
+- **El paso de build en Docker.** La imagen de la API ahora tiene dos etapas: una compila y la otra solo lleva `dist/`, las dependencias de producción y lo que necesita `db:setup`.

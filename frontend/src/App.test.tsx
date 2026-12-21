@@ -122,6 +122,25 @@ describe('crear', () => {
     expect(visibleNames()).toHaveLength(3);
   });
 
+  it('muestra el aviso de la API si el nombre ya existe (409)', async () => {
+    const api = createFakeApi(mockup);
+    const { user } = renderApp(api);
+    await screen.findByText('POST 1');
+    api.nextResponse('POST /api/posts', () =>
+      apiError(409, 'CONFLICT', 'Ya existe un post con ese nombre.'),
+    );
+
+    await user.type(nameInput(), 'post 1');
+    await user.type(descriptionInput(), 'Otra descripción');
+    await user.click(createButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No se pudo crear el post: Ya existe un post con ese nombre.',
+    );
+    expect(nameInput()).toHaveValue('post 1');
+    expect(visibleNames()).toHaveLength(3);
+  });
+
   it('crea un solo post aunque se haga doble clic mientras se guarda', async () => {
     const api = createFakeApi(mockup);
     const { user } = renderApp(api);

@@ -2,12 +2,16 @@
 // Son los mismos tests de la versión con Express: la migración a NestJS no cambió el contrato.
 import request, { type Response } from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppError } from '../../src/errors.ts';
 import type {
   Post,
   PostInput,
   PostsRepository,
 } from '../../src/posts/posts.types.ts';
 import { createTestApp, type TestApp } from '../create-test-app.ts';
+
+/** Fecha fija para lo que crea o borra el doble: así las respuestas se comparan exactas. */
+const NOW = new Date('2026-12-21T12:00:00.000Z');
 
 /** Doble de prueba: se comporta como la base, pero guarda los posts en un arreglo. */
 function createFakeRepository(initial: Post[]) {
@@ -16,23 +20,39 @@ function createFakeRepository(initial: Post[]) {
   const repository = {
     list: vi.fn(() => Promise.resolve([...posts])),
     create: vi.fn((input: PostInput) => {
-      const post = { id: nextId++, ...input };
+      const post = { id: nextId++, ...input, createdAt: NOW };
       posts.push(post);
       return Promise.resolve(post);
     }),
+    // Como la base: el borrado es lógico y devuelve el post con su fecha de borrado.
     remove: vi.fn((id: number) => {
       const index = posts.findIndex((post) => post.id === id);
       const [removed] = index === -1 ? [] : posts.splice(index, 1);
-      return Promise.resolve(removed ?? null);
+      return Promise.resolve(removed ? { ...removed, deletedAt: NOW } : null);
     }),
   } satisfies PostsRepository;
   return repository;
 }
 
 const seed: Post[] = [
-  { id: 1, nombre: 'POST 1', descripcion: 'Hola como estaán' },
-  { id: 2, nombre: 'POST 2', descripcion: 'Hola como estaánsss' },
+  {
+    id: 1,
+    nombre: 'Pirámide de pruebas en la práctica',
+    descripcion: 'Cuántos tests conviene tener en cada nivel.',
+    createdAt: new Date('2026-11-03T12:10:00.000Z'),
+  },
+  {
+    id: 2,
+    nombre: 'Selectores resistentes en Playwright',
+    descripcion: 'Buscar por rol y por etiqueta.',
+    createdAt: new Date('2026-11-10T21:45:00.000Z'),
+  },
 ];
+
+/** Lo que llega por HTTP: las fechas viajan como texto ISO 8601. */
+function asJson(value: unknown): unknown {
+  return JSON.parse(JSON.stringify(value));
+}
 
 interface ErrorBody {
   error: { code: string; message: string };
@@ -61,7 +81,7 @@ describe('GET /api/posts', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers['content-type']).toMatch(/application\/json/);
-    expect(response.body).toEqual(seed);
+    expect(response.body).toEqual(asJson(seed));
   });
 
   it('no anuncia que el servidor usa Express (NestJS corre sobre Express)', async () => {
@@ -82,10 +102,27 @@ describe('POST /api/posts', () => {
       id: 3,
       nombre: 'Nuevo',
       descripcion: 'Texto',
+      createdAt: NOW.toISOString(),
     });
     expect(repository.create).toHaveBeenCalledWith({
       nombre: 'Nuevo',
       descripcion: 'Texto',
+    });
+  });
+
+  it('responde 409 con el mensaje del repositorio si el post se repite', async () => {
+    repository.create.mockRejectedValueOnce(
+      new AppError(409, 'CONFLICT', 'Ya existe un post con ese nombre.'),
+    );
+
+    const response = await request(testApp.server)
+      .post('/api/posts')
+      .send({ nombre: 'Repetido', descripcion: 'Texto' });
+
+    expect(response.status).toBe(409);
+    expect(errorOf(response)).toEqual({
+      code: 'CONFLICT',
+      message: 'Ya existe un post con ese nombre.',
     });
   });
 
@@ -138,11 +175,11 @@ describe('POST /api/posts', () => {
 });
 
 describe('DELETE /api/posts/:id', () => {
-  it('responde 200 con el post borrado', async () => {
+  it('responde 200 con el post borrado y su fecha de borrado', async () => {
     const response = await request(testApp.server).delete('/api/posts/2');
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual(seed[1]);
+    expect(response.body).toEqual(asJson({ ...seed[1], deletedAt: NOW }));
   });
 
   it('responde 404 si el post no existe', async () => {

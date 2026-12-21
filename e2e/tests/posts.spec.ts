@@ -25,8 +25,12 @@ async function openApp(page: Page) {
   await expect(page.getByRole('table')).toBeVisible();
 }
 
-/** Crea un post desde el formulario y espera a que aparezca en la tabla. */
-async function createPost(page: Page, nombre: string, descripcion = 'E2E') {
+/** Crea un post desde el formulario y espera a que aparezca en la tabla. La descripción también debe ser única. */
+async function createPost(
+  page: Page,
+  nombre: string,
+  descripcion = `Descripción de ${nombre}`,
+) {
   await nameInput(page).fill(nombre);
   await descriptionInput(page).fill(descripcion);
   await page.getByRole('button', { name: 'Crear' }).click();
@@ -58,11 +62,17 @@ test('pide la lista completa una sola vez por cada carga de la vista', async ({
   expect(listRequests()).toBe(2);
 });
 
-test('muestra los posts de prueba del mockup', async ({ page }) => {
+test('muestra los posts de prueba, del más antiguo al más nuevo', async ({
+  page,
+}) => {
   await openApp(page);
 
-  await expect(rowOf(page, 'POST 1')).toContainText('Hola como estaán');
-  await expect(rowOf(page, 'POST 2')).toHaveCount(4);
+  await expect(dataRows(page).first()).toContainText(
+    'Pirámide de pruebas en la práctica',
+  );
+  await expect(
+    rowOf(page, 'Selectores resistentes en Playwright'),
+  ).toContainText('Buscar por rol y por etiqueta');
 });
 
 test('crea un post: aparece al final y sigue ahí al recargar', async ({
@@ -111,7 +121,7 @@ test('filtra por nombre con Buscar y con Enter, sin volver a llamar a la API', a
 
   await filterInput(page).fill('');
   await filterInput(page).press('Enter');
-  await expect(rowOf(page, 'POST 1')).toBeVisible();
+  await expect(rowOf(page, 'Pirámide de pruebas en la práctica')).toBeVisible();
   expect(listRequests()).toBe(1);
 });
 
@@ -127,6 +137,21 @@ test('mantiene Crear deshabilitado con campos vacíos o con solo espacios', asyn
   await expect(create).toBeDisabled();
   await nameInput(page).fill('Nombre');
   await expect(create).toBeEnabled();
+});
+
+test('no deja crear un post con un nombre que ya existe', async ({ page }) => {
+  const nombre = uniqueName('Repetido');
+  await openApp(page);
+  await createPost(page, nombre);
+
+  await nameInput(page).fill(`  ${nombre.toUpperCase()}  `);
+  await descriptionInput(page).fill(`Otra descripción de ${nombre}`);
+  await page.getByRole('button', { name: 'Crear' }).click();
+
+  await expect(page.getByRole('alert')).toHaveText(
+    'No se pudo crear el post: Ya existe un post con ese nombre.',
+  );
+  await expect(rowOf(page, nombre)).toHaveCount(1);
 });
 
 test('muestra el error de validación que responde la API', async ({ page }) => {
@@ -151,7 +176,10 @@ test('muestra el HTML como texto y no ejecuta scripts', async ({ page }) => {
 
   await createPost(page, nombre);
 
-  await expect(page.getByRole('cell', { name: nombre })).toBeVisible();
+  // exact: la descripción por defecto también contiene el nombre.
+  await expect(
+    page.getByRole('cell', { name: nombre, exact: true }),
+  ).toBeVisible();
   await expect(page.locator('table img')).toHaveCount(0);
 });
 

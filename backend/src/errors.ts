@@ -1,7 +1,11 @@
 // Errores de la API y utilidades para describirlos en los logs. Sin decoradores: db:setup también lo usa.
 
 export type ErrorCode =
-  'VALIDATION_ERROR' | 'NOT_FOUND' | 'SERVICE_UNAVAILABLE' | 'INTERNAL_ERROR';
+  | 'VALIDATION_ERROR'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'SERVICE_UNAVAILABLE'
+  | 'INTERNAL_ERROR';
 
 /** Un error con status HTTP y código: el filtro de excepciones lo convierte en { error: { code, message } }. */
 export class AppError extends Error {

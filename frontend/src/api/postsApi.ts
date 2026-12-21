@@ -2,7 +2,7 @@
 const POSTS_URL = '/api/posts';
 const CONNECTION_ERROR = 'No se pudo conectar con la API.';
 
-/** Un post tal como lo devuelve la API. */
+/** Los campos de un post que usa la pantalla. La API también manda createdAt, que la pantalla no muestra. */
 export interface Post {
   id: number;
   nombre: string;

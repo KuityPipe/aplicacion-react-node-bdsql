@@ -29,10 +29,11 @@ def api() -> Iterator[ApiClient]:
 
 @pytest.fixture
 def created_post(api: ApiClient) -> Iterator[dict[str, Any]]:
-    """Crea un post con un nombre único y, al terminar el test, lo borra si sigue existiendo."""
+    """Crea un post con nombre y descripción únicos y, al terminar el test, lo borra si sigue existiendo."""
+    suffix = uuid.uuid4().hex[:8]
     payload = {
-        "nombre": f"pytest {uuid.uuid4().hex[:8]}",
-        "descripcion": "Creado por pytest",
+        "nombre": f"pytest {suffix}",
+        "descripcion": f"Creado por pytest {suffix}",
     }
     response = api.post("/api/posts", json=payload)
     assert response.status_code == 201, response.text

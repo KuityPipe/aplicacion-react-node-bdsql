@@ -2,7 +2,7 @@
 
 Challenge técnico de práctica: una aplicación para crear, listar, filtrar y eliminar posts (nombre y descripción), con React y Redux en el frontend, una API JSON en Node.js y PostgreSQL como base de datos.
 
-> **Rama `mejora`:** la misma aplicación de `main`, con TypeScript, la API migrada de Express a NestJS 12, 138 tests automatizados en cinco niveles, cobertura medida, Docker Compose y CI en GitHub Actions. La versión base, tal como pide el enunciado, está en la rama `main`.
+> **Rama `mejora`:** la misma aplicación de `main`, con TypeScript, la API migrada de Express a NestJS 12, reglas de integridad en la base, 155 tests automatizados en cinco niveles, cobertura medida, Docker Compose y CI en GitHub Actions. La versión base, tal como pide el enunciado, está en la rama `main`.
 
 ## Qué agrega esta rama
 
@@ -10,6 +10,8 @@ Challenge técnico de práctica: una aplicación para crear, listar, filtrar y e
 | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TypeScript | Backend y frontend. La API de NestJS se compila con `tsc`; `db:setup` y los tests corren el TypeScript directo.                                    |
 | NestJS     | La API pasó de Express a NestJS 12 con el mismo contrato: los tests de pytest y Playwright no cambiaron.                                           |
+| Integridad | Ni el nombre ni la descripción se repiten entre los posts activos. Cada post guarda su fecha de creación, y el borrado es lógico.                  |
+| Diseño     | Paleta de correo aéreo con modo oscuro, contraste WCAG AA y tipografía Atkinson Hyperlegible Next.                                                 |
 | Tests      | Unitarios, de integración, de componentes, end-to-end (Playwright) y de contrato de la API (pytest).                                               |
 | Docker     | `docker compose up --build` levanta base, API e interfaz.                                                                                          |
 | CI         | GitHub Actions corre formato, lint, tipos, todos los tests con cobertura, el build y Docker en cada push, y puede mandar el análisis a SonarCloud. |
@@ -265,20 +267,22 @@ docker compose down --volumes
 ## Uso
 
 - **Listar:** la lista completa se pide una sola vez cada vez que se carga la página.
-- **Crear:** nombre y descripción son obligatorios, con un máximo de 100 y 500 caracteres. Se permiten nombres repetidos.
-- **Eliminar:** no pide confirmación. Si el post ya no existía, se quita de la lista y se muestra un aviso.
+- **Crear:** nombre y descripción son obligatorios, con un máximo de 100 y 500 caracteres. Ninguno de los dos puede repetirse en otro post, sin distinguir mayúsculas ni espacios en los bordes: si se repite, la pantalla muestra el aviso de la API.
+- **Eliminar:** no pide confirmación. El borrado es lógico: el post deja de verse, pero queda en la base con su fecha de borrado. Si el post ya no existía, se quita de la lista y se muestra un aviso.
 - **Filtrar:** busca por nombre al presionar "Buscar" o Enter. No distingue mayúsculas ni considera los espacios de los bordes, pero las tildes sí cuentan. Con el filtro vacío se ven todos.
 
 ## API
 
-| Método   | Ruta             | Respuesta                                                 |
-| -------- | ---------------- | --------------------------------------------------------- |
-| `GET`    | `/api/posts`     | `200` con todos los posts, del más antiguo al más nuevo.  |
-| `POST`   | `/api/posts`     | `201` con el post creado.                                 |
-| `DELETE` | `/api/posts/:id` | `200` con el post borrado.                                |
-| `GET`    | `/api/health`    | `200` si la API y la base responden; `503` si la base no. |
+| Método   | Ruta             | Respuesta                                                                 |
+| -------- | ---------------- | ------------------------------------------------------------------------- |
+| `GET`    | `/api/posts`     | `200` con los posts activos, del más antiguo al más nuevo.                |
+| `POST`   | `/api/posts`     | `201` con el post creado; `409` si el nombre o la descripción ya existen. |
+| `DELETE` | `/api/posts/:id` | `200` con el post borrado y su `deletedAt`.                               |
+| `GET`    | `/api/health`    | `200` si la API y la base responden; `503` si la base no.                 |
 
 Cuerpo del `POST`: `{ "nombre": "Mi post", "descripcion": "Hola" }`. Los dos campos son obligatorios, se guardan sin espacios en los bordes y admiten hasta 100 y 500 caracteres.
+
+Cada post trae `id`, `nombre`, `descripcion` y `createdAt`, la fecha de creación en ISO 8601 y UTC (por ejemplo, `2026-11-03T12:10:00.000Z`).
 
 Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "..." } }`:
 
@@ -286,20 +290,21 @@ Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "...
 | --------------------- | ------------- | -------------------------------------------------------- |
 | `VALIDATION_ERROR`    | `400` o `413` | Datos o id inválidos, o cuerpo mal formado o muy grande. |
 | `NOT_FOUND`           | `404`         | El post o la ruta no existen.                            |
+| `CONFLICT`            | `409`         | El nombre o la descripción ya existen en otro post.      |
 | `SERVICE_UNAVAILABLE` | `503`         | La base de datos no responde (solo `/api/health`).       |
 | `INTERNAL_ERROR`      | `500`         | Falla del servidor o de la base de datos.                |
 
 ## Tests
 
-| Nivel               | Herramienta                         | Tests | Qué prueba                                                                   | Comando                               |
-| ------------------- | ----------------------------------- | ----- | ---------------------------------------------------------------------------- | ------------------------------------- |
-| Unitarios (backend) | Vitest, supertest y @nestjs/testing | 67    | Validación, configuración, capa HTTP con un repositorio en memoria y apagado | `npm run test:unit -w backend`        |
-| Integración         | Vitest, supertest y PostgreSQL      | 15    | La API de Nest contra una base real, `posts_test`                            | `npm run test:integration -w backend` |
-| Componentes         | Vitest, Testing Library y jsdom     | 24    | La pantalla completa con una API falsa                                       | `npm run test -w frontend`            |
-| End-to-end          | Playwright (Chromium)               | 9     | Interfaz, API y base reales, con la base `posts_e2e`                         | `npm run test:e2e`                    |
-| Contrato de la API  | pytest y requests                   | 23    | La API desde afuera, como cualquier cliente HTTP                             | `pytest tests-python`                 |
+| Nivel               | Herramienta                         | Tests | Qué prueba                                                                                        | Comando                               |
+| ------------------- | ----------------------------------- | ----- | ------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| Unitarios (backend) | Vitest, supertest y @nestjs/testing | 74    | Validación, configuración, capa HTTP con un repositorio en memoria, apagado y errores de unicidad | `npm run test:unit -w backend`        |
+| Integración         | Vitest, supertest y PostgreSQL      | 20    | La API de Nest contra una base real, `posts_test`                                                 | `npm run test:integration -w backend` |
+| Componentes         | Vitest, Testing Library y jsdom     | 25    | La pantalla completa con una API falsa                                                            | `npm run test -w frontend`            |
+| End-to-end          | Playwright (Chromium)               | 10    | Interfaz, API y base reales, con la base `posts_e2e`                                              | `npm run test:e2e`                    |
+| Contrato de la API  | pytest y requests                   | 26    | La API desde afuera, como cualquier cliente HTTP                                                  | `pytest tests-python`                 |
 
-`npm test` corre los tres primeros niveles. Ningún test toca `posts_db`: integración y E2E usan sus propias bases, y pytest borra los posts que crea.
+`npm test` corre los tres primeros niveles. Integración y E2E usan sus propias bases, `posts_test` y `posts_e2e`. pytest corre contra la API de desarrollo y borra los posts que crea; como el borrado es lógico, quedan en `posts_db` marcados como borrados hasta el próximo `npm run db:setup`.
 
 ### Cobertura
 
@@ -318,24 +323,29 @@ El CI puede mandar cada análisis a SonarCloud, que revisa bugs, código duplica
 
 Cada requisito del enunciado y los tests que lo verifican:
 
-| Requisito                                                     | Dónde está                              | Tests que lo verifican                                                                                               |
-| ------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| App React con Redux para posts (nombre, descripción)          | `frontend/src/features/posts/`          | Componentes: todo `App.test.tsx` y `postsSlice.test.ts`                                                              |
-| Insertar                                                      | `PostForm.tsx`, `POST /api/posts`       | Componentes "crear", unitarios e integración de `POST`, pytest `TestCreatePost`, E2E "crea un post"                  |
-| Eliminar                                                      | `PostList.tsx`, `DELETE /api/posts/:id` | Componentes "eliminar", unitarios e integración de `DELETE`, pytest `TestDeletePost`, E2E "elimina" y "otra pestaña" |
-| Listar                                                        | `PostList.tsx`, `GET /api/posts`        | Componentes "listar", integración `GET`, pytest `TestListPosts`, E2E "posts de prueba"                               |
-| Filtrar por nombre localmente                                 | `selectVisiblePosts` en `postsSlice.ts` | Componentes "filtrar", `postsSlice.test.ts`, E2E "filtra… sin volver a llamar a la API"                              |
-| Estructura Formulario, Filtro y Lista                         | `PostForm`, `PostFilter`, `PostList`    | Componentes y E2E, que los encuentran por su rol y su etiqueta                                                       |
-| API JSON: crear y eliminar devuelven el post, listar todos    | `backend/src/posts/posts.controller.ts` | Unitarios `app.test.ts`, integración y pytest                                                                        |
-| PostgreSQL                                                    | `backend/db/schema.sql`                 | Integración, incluidas las restricciones `CHECK` y `varchar` sin pasar por la API                                    |
-| Una sola llamada a la lista por carga de la vista             | `condition` de `fetchPosts`             | Componentes "pide la lista una sola vez… StrictMode", E2E "una sola vez por cada carga"                              |
-| Nombres: JSON y JS en camelCase, snake_case donde corresponde | Todo el código                          | ESLint y Prettier; los tests en Python usan snake_case, como Ruby                                                    |
+| Requisito                                                     | Dónde está                                                                        | Tests que lo verifican                                                                                                                                                               |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| App React con Redux para posts (nombre, descripción)          | `frontend/src/features/posts/`                                                    | Componentes: todo `App.test.tsx` y `postsSlice.test.ts`                                                                                                                              |
+| Insertar                                                      | `PostForm.tsx`, `POST /api/posts`                                                 | Componentes "crear", unitarios e integración de `POST`, pytest `TestCreatePost`, E2E "crea un post"                                                                                  |
+| Eliminar                                                      | `PostList.tsx`, `DELETE /api/posts/:id`                                           | Componentes "eliminar", unitarios e integración de `DELETE`, pytest `TestDeletePost`, E2E "elimina" y "otra pestaña"                                                                 |
+| Listar                                                        | `PostList.tsx`, `GET /api/posts`                                                  | Componentes "listar", integración `GET`, pytest `TestListPosts`, E2E "posts de prueba"                                                                                               |
+| Filtrar por nombre localmente                                 | `selectVisiblePosts` en `postsSlice.ts`                                           | Componentes "filtrar", `postsSlice.test.ts`, E2E "filtra… sin volver a llamar a la API"                                                                                              |
+| Estructura Formulario, Filtro y Lista                         | `PostForm`, `PostFilter`, `PostList`                                              | Componentes y E2E, que los encuentran por su rol y su etiqueta                                                                                                                       |
+| API JSON: crear y eliminar devuelven el post, listar todos    | `backend/src/posts/posts.controller.ts`                                           | Unitarios `app.test.ts`, integración y pytest                                                                                                                                        |
+| PostgreSQL                                                    | `backend/db/schema.sql`                                                           | Integración, incluidas las restricciones `CHECK` y `varchar` sin pasar por la API                                                                                                    |
+| Nombre y descripción únicos (regla de esta rama)              | Índices únicos parciales en `schema.sql`, `conflictFrom` en `posts.repository.ts` | Unitarios `posts.repository.test.ts` y 409 de `app.test.ts`, integración "409", pytest `test_rejects_a_repeated_*`, componentes "nombre ya existe (409)", E2E "nombre que ya existe" |
+| Fecha de creación y borrado lógico (regla de esta rama)       | `created_at` y `deleted_at` en `schema.sql`, `posts.repository.ts`                | Integración "fecha de creación" y "lo marca como borrado", pytest del orden por `createdAt` y del `deletedAt`                                                                        |
+| Una sola llamada a la lista por carga de la vista             | `condition` de `fetchPosts`                                                       | Componentes "pide la lista una sola vez… StrictMode", E2E "una sola vez por cada carga"                                                                                              |
+| Nombres: JSON y JS en camelCase, snake_case donde corresponde | Todo el código                                                                    | ESLint y Prettier; los tests en Python usan snake_case, como Ruby                                                                                                                    |
 
 ## Decisiones técnicas
 
 - **TypeScript 6 y no 7.** TypeScript 7 es el compilador reescrito en Go, y typescript-eslint todavía exige una versión menor que 6.1.
 - **Build solo para la API.** NestJS necesita compilar sus decoradores, así que `npm run build -w backend` genera `dist/` con `tsc`. `db:setup`, los tests y `npm run dev` siguen sin paso de build: los dos primeros con Node directo y el último con tsx.
 - **Clave del administrador aparte.** `backend/.env.setup` solo lo lee `db:setup`; la API trabaja con el rol `posts_app`, de mínimos privilegios. En Docker pasa lo mismo: solo el servicio `setup` recibe la clave.
+- **Unicidad en la base, no en la API.** Revisar con un `SELECT` antes del `INSERT` deja pasar dos peticiones simultáneas; el índice único no. La API traduce el error `23505` de PostgreSQL a un `409` con un mensaje claro.
+- **Índices parciales y borrado lógico.** Los índices únicos miran solo los posts activos (`WHERE deleted_at IS NULL`): un post borrado queda como historial, y su nombre y su descripción se pueden volver a usar.
+- **Fechas en `timestamptz`.** `created_at` y `deleted_at` guardan el instante en UTC. La API los entrega en ISO 8601 y cada cliente los muestra en su zona horaria.
 - **Tests contra una base real.** Un repositorio en memoria no detecta ids generados, restricciones ni problemas de codificación. Integración y E2E usan bases propias para no borrar datos de desarrollo.
 - **Sin reintentos en Playwright.** Un test que a veces falla se arregla; reintentarlo esconde el problema.
 - **E2E sobre el build de producción.** Playwright prueba lo que se entrega (`vite build` y `vite preview`), en puertos propios.

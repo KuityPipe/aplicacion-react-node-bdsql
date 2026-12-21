@@ -2,7 +2,24 @@
 
 Challenge técnico de práctica: una aplicación para crear, listar, filtrar y eliminar posts (nombre y descripción), con React y Redux en el frontend, una API JSON en Node.js y PostgreSQL como base de datos.
 
-> **Estado:** Fase 3 lista: la aplicación está completa. Se pueden listar, crear, eliminar y filtrar posts por nombre.
+> **Estado:** versión base completa en la rama `main`. Las mejoras (Docker, TypeScript, tests automatizados y CI) irán en una rama aparte.
+
+## Cómo funciona
+
+```mermaid
+flowchart LR
+  N["Navegador<br>React + Redux"] -->|"pide /api/posts"| V["Vite :5173<br>sirve la interfaz"]
+  V -->|"reenvía /api"| A["API Express :3000<br>valida y responde JSON"]
+  A -->|"SQL con parámetros"| D[("PostgreSQL<br>posts_db")]
+```
+
+Para ejecutarla, en este orden:
+
+1. `npm run db:setup` deja la base lista con los datos de prueba.
+2. `npm run dev -w backend` levanta la API.
+3. `npm run dev -w frontend` levanta la interfaz, que se abre en `http://localhost:5173`.
+
+Al cargar la página, la lista se pide una sola vez. Crear y eliminar envían un `POST` o un `DELETE`, y la pantalla se actualiza con la respuesta, sin volver a pedir la lista. El filtro trabaja sobre la lista que ya está en el navegador.
 
 ## Requisitos
 
@@ -27,22 +44,56 @@ sudo apt install -y postgresql
 sudo -u postgres psql -c '\password postgres'
 ```
 
-### Windows
+### Windows (PowerShell)
 
-- **Node.js 26:** `winget install --id OpenJS.NodeJS.LTS -e`, o el instalador de [nodejs.org](https://nodejs.org).
-- **PostgreSQL 18:** el instalador de [postgresql.org/download/windows](https://www.postgresql.org/download/windows/). Deja el puerto 5432 y anota la contraseña que le pongas al usuario `postgres`.
+1. Instala Node.js 26, o descarga el instalador de [nodejs.org](https://nodejs.org):
+
+   ```powershell
+   winget install --id OpenJS.NodeJS.LTS -e
+   ```
+
+2. Cierra PowerShell, ábrelo de nuevo y comprueba las versiones:
+
+   ```powershell
+   node -v
+   npm -v
+   ```
+
+   Deben salir `v26.x` y `11.x`. Si `npm` responde que la ejecución de scripts está deshabilitada, permite los scripts locales (se hace una sola vez) y vuelve a probar:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+   ```
+
+3. Instala PostgreSQL 18 con el instalador de [postgresql.org/download/windows](https://www.postgresql.org/download/windows/). Deja el puerto 5432 y anota la contraseña que le pongas al usuario `postgres`. Después comprueba que el servicio esté corriendo:
+
+   ```powershell
+   Get-Service postgresql*
+   ```
+
+   Debe decir `Running`.
 
 ## Puesta en marcha
 
-Desde la carpeta del proyecto:
+Abre una terminal en la carpeta del proyecto, la que contiene `package.json`. Si descomprimiste el zip, suele quedar una carpeta dentro de otra: entra a la de adentro.
+
+**Ubuntu:**
 
 ```bash
-nvm use                                # Solo con nvm: usa la versión de .nvmrc
+nvm use                                # Usa la versión de .nvmrc
 npm ci                                 # Instala las versiones exactas del lockfile
-cp backend/.env.example backend/.env   # También funciona en PowerShell
+cp backend/.env.example backend/.env
 ```
 
-Completa `DB_ADMIN_PASSWORD` en `backend/.env` con la contraseña del usuario `postgres`. Ese archivo no se sube al repo. Después:
+**Windows (PowerShell):** en el Explorador, haz clic derecho dentro de la carpeta y elige "Abrir en Terminal".
+
+```powershell
+npm ci                                            # Instala las versiones exactas del lockfile
+Copy-Item backend\.env.example backend\.env
+notepad backend\.env
+```
+
+Completa `DB_ADMIN_PASSWORD` en `backend/.env` con la contraseña del usuario `postgres` y guarda. Ese archivo no se sube al repo. Después, en cualquiera de los dos sistemas:
 
 ```bash
 npm run db:setup
@@ -50,7 +101,7 @@ npm run db:setup
 
 Crea el rol `posts_app`, la base `posts_db`, la tabla `posts` y 5 posts de prueba. Puedes correrlo las veces que quieras: siempre deja la base en el mismo estado.
 
-Para usar la aplicación, levanta la API y la interfaz, cada una en su terminal:
+Para usar la aplicación, levanta la API y la interfaz, cada una en su propia terminal abierta en la carpeta del proyecto:
 
 ```bash
 npm run dev -w backend    # Terminal 1: API en http://localhost:3000
@@ -98,12 +149,15 @@ Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "...
 
 ## Problemas frecuentes
 
-| Mensaje                                          | Solución                                                                           |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------- |
-| `EBADENGINE`                                     | Usa Node 26 (con nvm: `nvm use`).                                                  |
-| `No existe backend/.env`                         | Copia `backend/.env.example` a `backend/.env`.                                     |
-| `La contraseña no coincide`                      | Revisa las contraseñas en `backend/.env`.                                          |
-| `PostgreSQL no está corriendo`                   | Inicia el servicio de PostgreSQL.                                                  |
-| `EADDRINUSE`                                     | El puerto 3000 está ocupado: cierra la otra API o cambia `PORT` en `backend/.env`. |
-| `No se pudo conectar con la API.` (en la página) | La API no está corriendo: levántala con `npm run dev -w backend`.                  |
-| `npm.ps1` no se puede cargar (Windows)           | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`                              |
+| Mensaje                                             | Solución                                                                           |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `npm` o `node` no se reconoce (Windows)             | Cierra y vuelve a abrir PowerShell después de instalar Node.                       |
+| `Could not read package.json`                       | Estás en otra carpeta: entra a la que contiene `package.json`.                     |
+| `EBADENGINE`                                        | Usa Node 26 (con nvm: `nvm use`).                                                  |
+| `No existe backend/.env`                            | Copia `backend/.env.example` a `backend/.env`.                                     |
+| `La contraseña no coincide`                         | Revisa las contraseñas en `backend/.env`.                                          |
+| `PostgreSQL no está corriendo`                      | Inicia el servicio de PostgreSQL.                                                  |
+| `EADDRINUSE`                                        | El puerto 3000 está ocupado: cierra la otra API o cambia `PORT` en `backend/.env`. |
+| `No se pudo conectar con la API.` (en la página)    | La API no está corriendo: levántala con `npm run dev -w backend`.                  |
+| Windows pregunta por el firewall al levantar la API | Puedes cancelar: la app usa `localhost`, que funciona igual.                       |
+| `npm.ps1` no se puede cargar (Windows)              | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`                              |

@@ -1,5 +1,5 @@
 {
-  // Solo revisa tipos (tsc no genera .js): Node 26 ejecuta los .ts directamente.
+  // Revisión de tipos de todo el backend (npm run typecheck). La compilación usa tsconfig.build.json.
   "compilerOptions": {
     "target": "es2024",
     "lib": ["es2024"],
@@ -7,7 +7,10 @@
     "types": ["node"],
     "skipLibCheck": true,
 
-    /* Node quita los tipos sin compilar: solo se permite sintaxis que se pueda borrar. */
+    /* Decoradores de NestJS (@Controller, @Inject…). Sin emitDecoratorMetadata: cada dependencia se inyecta con @Inject(TOKEN). */
+    "experimentalDecorators": true,
+
+    /* db:setup y los tests corren sin compilar: solo se permite sintaxis que se pueda borrar. */
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,

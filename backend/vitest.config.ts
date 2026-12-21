@@ -7,8 +7,8 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      // server.ts solo arranca la app: lo ejercitan Playwright y pytest, que corren la API de verdad.
-      exclude: ['src/server.ts'],
+      // main.ts solo arranca la app: lo ejercitan Playwright y pytest, que corren la API de verdad.
+      exclude: ['src/main.ts'],
       // En lcov, rutas desde la raíz del repo (backend/src/...), que es donde corre SonarCloud.
       reporter: ['text', 'html', ['lcov', { projectRoot: '..' }]],
       // Si la cobertura baja de estos porcentajes, npm run test:coverage falla (y el CI también).

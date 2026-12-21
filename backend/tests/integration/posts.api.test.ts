@@ -1,20 +1,19 @@
 // La API completa contra PostgreSQL real: lo que se guarda, lo que se devuelve y lo que la base rechaza.
 import pg from 'pg';
 import request from 'supertest';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { createApp } from '../../src/app.ts';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ensureRoleAndDatabase, resetDatabase } from '../../src/db/setup.ts';
-import { createPostsRepository } from '../../src/posts/posts.repository.ts';
 import type { Post } from '../../src/posts/posts.types.ts';
+import { createTestApp, type TestApp } from '../create-test-app.ts';
 import { testDatabase } from './test-db.ts';
 
 const { db, admin } = testDatabase();
 const pool = new pg.Pool(db);
-const app = createApp({
-  postsRepository: createPostsRepository(pool),
-  checkDatabase: async () => {
-    await pool.query('SELECT 1');
-  },
+// La app completa de Nest (repositorio, salud y filtro de errores reales), con el pool de la base de pruebas.
+let testApp: TestApp;
+
+beforeAll(async () => {
+  testApp = await createTestApp({ pool });
 });
 
 /** Lee la tabla directo, sin pasar por la API, para comprobar qué quedó guardado. */
@@ -37,11 +36,12 @@ async function pgErrorCode(sql: string, values: unknown[]): Promise<string> {
 
 // Cada test parte de la tabla recién creada con los 5 posts de prueba.
 beforeEach(() => resetDatabase(db));
-afterAll(() => pool.end());
+// app.close() también cierra el pool, en el hook de apagado del módulo de la base.
+afterAll(() => testApp.app.close());
 
 describe('GET /api/posts', () => {
   it('devuelve los 5 posts de prueba en orden de id', async () => {
-    const response = await request(app).get('/api/posts');
+    const response = await request(testApp.server).get('/api/posts');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual([
@@ -56,7 +56,7 @@ describe('GET /api/posts', () => {
 
 describe('POST /api/posts', () => {
   it('guarda el post y lo devuelve con el id que generó la base', async () => {
-    const response = await request(app)
+    const response = await request(testApp.server)
       .post('/api/posts')
       .send({ nombre: '  Nuevo  ', descripcion: 'Texto' });
 
@@ -72,7 +72,9 @@ describe('POST /api/posts', () => {
   it('guarda tildes y emojis sin alterarlos', async () => {
     const post = { nombre: 'Canción ñandú 🎵', descripcion: '¿Qué tal? 😀' };
 
-    const response = await request(app).post('/api/posts').send(post);
+    const response = await request(testApp.server)
+      .post('/api/posts')
+      .send(post);
 
     expect(response.body).toMatchObject(post);
     expect((await rowsInDatabase()).at(-1)).toMatchObject(post);
@@ -81,7 +83,7 @@ describe('POST /api/posts', () => {
   it('guarda un intento de inyección SQL como texto, sin ejecutarlo', async () => {
     const nombre = "x'); DROP TABLE posts; --";
 
-    const response = await request(app)
+    const response = await request(testApp.server)
       .post('/api/posts')
       .send({ nombre, descripcion: 'inyección' });
 
@@ -94,14 +96,16 @@ describe('POST /api/posts', () => {
   it('acepta los largos máximos de la API, que coinciden con las columnas', async () => {
     const post = { nombre: 'n'.repeat(100), descripcion: 'd'.repeat(500) };
 
-    const response = await request(app).post('/api/posts').send(post);
+    const response = await request(testApp.server)
+      .post('/api/posts')
+      .send(post);
 
     expect(response.status).toBe(201);
     expect(response.body).toMatchObject(post);
   });
 
   it('no guarda nada si la validación falla', async () => {
-    const response = await request(app)
+    const response = await request(testApp.server)
       .post('/api/posts')
       .send({ nombre: 'n'.repeat(101), descripcion: 'x' });
 
@@ -112,7 +116,7 @@ describe('POST /api/posts', () => {
 
 describe('DELETE /api/posts/:id', () => {
   it('borra el post, lo devuelve y ya no aparece en la lista', async () => {
-    const response = await request(app).delete('/api/posts/1');
+    const response = await request(testApp.server).delete('/api/posts/1');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
@@ -120,22 +124,22 @@ describe('DELETE /api/posts/:id', () => {
       nombre: 'POST 1',
       descripcion: 'Hola como estaán',
     });
-    const list = await request(app).get('/api/posts');
+    const list = await request(testApp.server).get('/api/posts');
     expect((list.body as Post[]).map((post) => post.id)).toEqual([2, 3, 4, 5]);
   });
 
   it('responde 404 si se borra dos veces el mismo post', async () => {
-    await request(app).delete('/api/posts/3');
+    await request(testApp.server).delete('/api/posts/3');
 
-    const response = await request(app).delete('/api/posts/3');
+    const response = await request(testApp.server).delete('/api/posts/3');
 
     expect(response.status).toBe(404);
   });
 
   it('no reutiliza el id de un post borrado', async () => {
-    await request(app).delete('/api/posts/5');
+    await request(testApp.server).delete('/api/posts/5');
 
-    const response = await request(app)
+    const response = await request(testApp.server)
       .post('/api/posts')
       .send({ nombre: 'Otro', descripcion: 'Texto' });
 
@@ -168,7 +172,7 @@ describe('restricciones de la base (defensa en profundidad)', () => {
 
 describe('GET /api/health', () => {
   it('responde 200 con la base real', async () => {
-    const response = await request(app).get('/api/health');
+    const response = await request(testApp.server).get('/api/health');
 
     expect(response.status).toBe(200);
   });

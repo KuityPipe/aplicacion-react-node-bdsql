@@ -29,6 +29,8 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
+      - name: Build del backend (NestJS)
+        run: npm run build -w backend
       - name: Build del frontend
         run: npm run build -w frontend
       - uses: actions/setup-python@v7
@@ -127,6 +129,7 @@ jobs:
       - name: Preparar posts_db y levantar la API en segundo plano
         run: |
           npm run db:setup
+          npm run build -w backend
           npm run start -w backend > api.log 2>&1 &
           for attempt in $(seq 1 30); do
             curl -sf http://localhost:3000/api/health && exit 0

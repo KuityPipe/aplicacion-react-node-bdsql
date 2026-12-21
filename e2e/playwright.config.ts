@@ -25,7 +25,9 @@ export default defineConfig({
   webServer: [
     {
       // La base se prepara aquí y no en globalSetup, porque Playwright levanta los servidores antes.
-      command: 'npm run db:setup -w backend && npm run start -w backend',
+      // La API de NestJS se compila antes de arrancar.
+      command:
+        'npm run db:setup -w backend && npm run build -w backend && npm run start -w backend',
       cwd: repoRoot,
       url: `http://localhost:${API_PORT}/api/health`,
       env: { PORT: String(API_PORT), DB_NAME },

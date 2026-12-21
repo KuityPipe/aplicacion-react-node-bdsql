@@ -1,12 +1,13 @@
 // Capa HTTP: rutas, códigos de estado y formato de errores, con un repositorio en memoria (sin PostgreSQL).
+// Son los mismos tests de la versión con Express: la migración a NestJS no cambió el contrato.
 import request, { type Response } from 'supertest';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApp } from '../../src/app.ts';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   Post,
   PostInput,
   PostsRepository,
 } from '../../src/posts/posts.types.ts';
+import { createTestApp, type TestApp } from '../create-test-app.ts';
 
 /** Doble de prueba: se comporta como la base, pero guarda los posts en un arreglo. */
 function createFakeRepository(initial: Post[]) {
@@ -44,25 +45,27 @@ function errorOf(response: Response): ErrorBody['error'] {
 
 let repository: ReturnType<typeof createFakeRepository>;
 let checkDatabase: () => Promise<void>;
-let app: ReturnType<typeof createApp>;
+let testApp: TestApp;
 
-beforeEach(() => {
+beforeEach(async () => {
   repository = createFakeRepository(seed);
   checkDatabase = vi.fn(() => Promise.resolve());
-  app = createApp({ postsRepository: repository, checkDatabase });
+  testApp = await createTestApp({ postsRepository: repository, checkDatabase });
 });
+
+afterEach(() => testApp.app.close());
 
 describe('GET /api/posts', () => {
   it('responde 200 con todos los posts en JSON', async () => {
-    const response = await request(app).get('/api/posts');
+    const response = await request(testApp.server).get('/api/posts');
 
     expect(response.status).toBe(200);
     expect(response.headers['content-type']).toMatch(/application\/json/);
     expect(response.body).toEqual(seed);
   });
 
-  it('no anuncia que el servidor usa Express', async () => {
-    const response = await request(app).get('/api/posts');
+  it('no anuncia que el servidor usa Express (NestJS corre sobre Express)', async () => {
+    const response = await request(testApp.server).get('/api/posts');
 
     expect(response.headers['x-powered-by']).toBeUndefined();
   });
@@ -70,7 +73,7 @@ describe('GET /api/posts', () => {
 
 describe('POST /api/posts', () => {
   it('responde 201 con el post creado, ya sin espacios en los bordes', async () => {
-    const response = await request(app)
+    const response = await request(testApp.server)
       .post('/api/posts')
       .send({ nombre: '  Nuevo ', descripcion: 'Texto' });
 
@@ -87,7 +90,7 @@ describe('POST /api/posts', () => {
   });
 
   it('responde 400 y no guarda nada si los datos no son válidos', async () => {
-    const response = await request(app)
+    const response = await request(testApp.server)
       .post('/api/posts')
       .send({ nombre: '', descripcion: 'Texto' });
 
@@ -102,7 +105,7 @@ describe('POST /api/posts', () => {
   });
 
   it('responde 400 si el JSON está mal formado', async () => {
-    const response = await request(app)
+    const response = await request(testApp.server)
       .post('/api/posts')
       .set('Content-Type', 'application/json')
       .send('{"nombre": ');
@@ -115,7 +118,7 @@ describe('POST /api/posts', () => {
   });
 
   it('responde 413 si el cuerpo supera el límite de 100 kB', async () => {
-    const response = await request(app)
+    const response = await request(testApp.server)
       .post('/api/posts')
       .send({ nombre: 'a', descripcion: 'x'.repeat(110_000) });
 
@@ -124,7 +127,7 @@ describe('POST /api/posts', () => {
   });
 
   it('trata un cuerpo que no es JSON como si no trajera campos', async () => {
-    const response = await request(app)
+    const response = await request(testApp.server)
       .post('/api/posts')
       .set('Content-Type', 'text/plain')
       .send('nombre=Hola');
@@ -136,14 +139,14 @@ describe('POST /api/posts', () => {
 
 describe('DELETE /api/posts/:id', () => {
   it('responde 200 con el post borrado', async () => {
-    const response = await request(app).delete('/api/posts/2');
+    const response = await request(testApp.server).delete('/api/posts/2');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual(seed[1]);
   });
 
   it('responde 404 si el post no existe', async () => {
-    const response = await request(app).delete('/api/posts/99');
+    const response = await request(testApp.server).delete('/api/posts/99');
 
     expect(response.status).toBe(404);
     expect(errorOf(response)).toEqual({
@@ -153,7 +156,7 @@ describe('DELETE /api/posts/:id', () => {
   });
 
   it('responde 400 si el id no es un entero positivo, sin consultar el repositorio', async () => {
-    const response = await request(app).delete('/api/posts/abc');
+    const response = await request(testApp.server).delete('/api/posts/abc');
 
     expect(response.status).toBe(400);
     expect(repository.remove).not.toHaveBeenCalled();
@@ -162,14 +165,21 @@ describe('DELETE /api/posts/:id', () => {
 
 describe('errores generales', () => {
   it('responde 404 en una ruta que no existe', async () => {
-    const response = await request(app).get('/api/nada');
+    const response = await request(testApp.server).get('/api/nada');
 
     expect(response.status).toBe(404);
     expect(errorOf(response).message).toBe('La ruta no existe.');
   });
 
+  it('responde 404 en JSON también fuera de /api', async () => {
+    const response = await request(testApp.server).get('/nada');
+
+    expect(response.status).toBe(404);
+    expect(errorOf(response).code).toBe('NOT_FOUND');
+  });
+
   it('responde 404 con un método no soportado', async () => {
-    const response = await request(app).put('/api/posts/1').send({});
+    const response = await request(testApp.server).put('/api/posts/1').send({});
 
     expect(response.status).toBe(404);
   });
@@ -181,7 +191,7 @@ describe('errores generales', () => {
     // El error se registra con console.error; aquí se silencia para no ensuciar la salida.
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    const response = await request(app).get('/api/posts');
+    const response = await request(testApp.server).get('/api/posts');
 
     expect(response.status).toBe(500);
     expect(response.body).toEqual({
@@ -195,7 +205,7 @@ describe('errores generales', () => {
 
 describe('GET /api/health', () => {
   it('responde 200 si la base responde', async () => {
-    const response = await request(app).get('/api/health');
+    const response = await request(testApp.server).get('/api/health');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ status: 'ok' });
@@ -204,7 +214,7 @@ describe('GET /api/health', () => {
   it('responde 503 si la base no responde', async () => {
     vi.mocked(checkDatabase).mockRejectedValueOnce(new Error('ECONNREFUSED'));
 
-    const response = await request(app).get('/api/health');
+    const response = await request(testApp.server).get('/api/health');
 
     expect(response.status).toBe(503);
     expect(errorOf(response)).toEqual({

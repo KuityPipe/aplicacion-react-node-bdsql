@@ -1,0 +1,12 @@
+{
+  // npm run build: compila src/ a dist/ (NestJS necesita compilar sus decoradores). Los imports .ts pasan a .js.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "dist",
+    "rootDir": "src",
+    "rewriteRelativeImportExtensions": true,
+    "sourceMap": true
+  },
+  "include": ["src"]
+}

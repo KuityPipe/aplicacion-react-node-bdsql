@@ -5,8 +5,8 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  // coverage tiene los reportes generados por npm run test:coverage.
-  globalIgnores(['coverage']),
+  // Archivos generados: la compilación (dist) y los reportes de cobertura (coverage).
+  globalIgnores(['dist', 'coverage']),
   {
     files: ['**/*.{js,ts}'],
     extends: [js.configs.recommended],

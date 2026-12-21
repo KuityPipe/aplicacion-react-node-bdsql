@@ -29,22 +29,76 @@ Al cargar la página, la lista se pide una sola vez. Crear y eliminar envían un
 | npm         | 11 (viene con Node) |
 | PostgreSQL  | 18                  |
 
-## Instalación de requisitos
+Sigue solo la sección de tu sistema: [Linux (Ubuntu)](#linux-ubuntu) o [Windows (PowerShell)](#windows-powershell).
 
-### Ubuntu
+## Linux (Ubuntu)
+
+Todos los comandos van en la terminal.
+
+### 1. Instalar Node.js y PostgreSQL
+
+Instala nvm, el administrador de versiones de Node:
 
 ```bash
-# Node.js 26 con nvm
 curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash
-# Cierra y vuelve a abrir la terminal, y luego:
-nvm install 26
-
-# PostgreSQL, y una contraseña para el usuario postgres
-sudo apt install -y postgresql
-sudo -u postgres psql -c '\password postgres'
 ```
 
-### Windows (PowerShell)
+Cierra la terminal, ábrela de nuevo y sigue:
+
+```bash
+nvm install 26
+node -v                                         # Debe decir v26.x
+npm -v                                          # Debe decir 11.x
+sudo apt install -y postgresql
+sudo -u postgres psql -c '\password postgres'   # Elige la contraseña del usuario postgres
+pg_lsclusters                                   # La columna Status debe decir online
+```
+
+### 2. Preparar el proyecto
+
+Entra a la carpeta del proyecto, la que contiene `package.json`, y corre:
+
+```bash
+nvm use                                # Usa la versión de .nvmrc
+npm ci                                 # Instala las versiones exactas del lockfile
+cp backend/.env.example backend/.env
+```
+
+Abre `backend/.env`, completa `DB_ADMIN_PASSWORD` con la contraseña del usuario `postgres` y guarda. En nano se guarda con `Ctrl+O` y Enter, y se sale con `Ctrl+X`. Ese archivo no se sube al repo.
+
+```bash
+nano backend/.env
+```
+
+Después crea la base. Puedes repetirlo cuando quieras volver a los 5 posts de prueba:
+
+```bash
+npm run db:setup
+```
+
+### 3. Ejecutar
+
+Abre dos terminales en la carpeta del proyecto.
+
+Terminal 1, la API en `http://localhost:3000`:
+
+```bash
+npm run dev -w backend
+```
+
+Terminal 2, la interfaz en `http://localhost:5173`:
+
+```bash
+npm run dev -w frontend
+```
+
+Abre `http://localhost:5173` en el navegador.
+
+## Windows (PowerShell)
+
+Todos los comandos van en PowerShell.
+
+### 1. Instalar Node.js y PostgreSQL
 
 1. Instala Node.js 26, o descarga el instalador de [nodejs.org](https://nodejs.org):
 
@@ -73,42 +127,44 @@ sudo -u postgres psql -c '\password postgres'
 
    Debe decir `Running`.
 
-## Puesta en marcha
+### 2. Preparar el proyecto
 
-Abre una terminal en la carpeta del proyecto, la que contiene `package.json`. Si descomprimiste el zip, suele quedar una carpeta dentro de otra: entra a la de adentro.
-
-**Ubuntu:**
-
-```bash
-nvm use                                # Usa la versión de .nvmrc
-npm ci                                 # Instala las versiones exactas del lockfile
-cp backend/.env.example backend/.env
-```
-
-**Windows (PowerShell):** en el Explorador, haz clic derecho dentro de la carpeta y elige "Abrir en Terminal".
+En el Explorador, entra a la carpeta del proyecto, la que contiene `package.json`. Si descargaste el zip, suele quedar una carpeta dentro de otra: entra a la de adentro. Haz clic derecho dentro de la carpeta, elige "Abrir en Terminal" y corre:
 
 ```powershell
-npm ci                                            # Instala las versiones exactas del lockfile
+npm ci                                          # Instala las versiones exactas del lockfile
 Copy-Item backend\.env.example backend\.env
+```
+
+Abre `backend\.env`, completa `DB_ADMIN_PASSWORD` con la contraseña del usuario `postgres`, guarda y cierra el Bloc de notas. Ese archivo no se sube al repo.
+
+```powershell
 notepad backend\.env
 ```
 
-Completa `DB_ADMIN_PASSWORD` en `backend/.env` con la contraseña del usuario `postgres` y guarda. Ese archivo no se sube al repo. Después, en cualquiera de los dos sistemas:
+Después crea la base. Puedes repetirlo cuando quieras volver a los 5 posts de prueba:
 
-```bash
+```powershell
 npm run db:setup
 ```
 
-Crea el rol `posts_app`, la base `posts_db`, la tabla `posts` y 5 posts de prueba. Puedes correrlo las veces que quieras: siempre deja la base en el mismo estado.
+### 3. Ejecutar
 
-Para usar la aplicación, levanta la API y la interfaz, cada una en su propia terminal abierta en la carpeta del proyecto:
+Abre dos terminales en la carpeta del proyecto, con el mismo clic derecho.
 
-```bash
-npm run dev -w backend    # Terminal 1: API en http://localhost:3000
-npm run dev -w frontend   # Terminal 2: interfaz en http://localhost:5173
+Terminal 1, la API en `http://localhost:3000`:
+
+```powershell
+npm run dev -w backend
 ```
 
-Abre `http://localhost:5173`. En desarrollo, Vite reenvía las rutas `/api` a la API, así que no hace falta configurar CORS.
+Terminal 2, la interfaz en `http://localhost:5173`:
+
+```powershell
+npm run dev -w frontend
+```
+
+Abre `http://localhost:5173` en el navegador.
 
 ## Uso
 
@@ -137,6 +193,8 @@ Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "...
 
 ## Scripts
 
+Son los mismos en Linux y en Windows.
+
 | Comando                     | Qué hace                                            |
 | --------------------------- | --------------------------------------------------- |
 | `npm run db:setup`          | Prepara la base de datos local.                     |
@@ -149,15 +207,29 @@ Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "...
 
 ## Problemas frecuentes
 
-| Mensaje                                             | Solución                                                                           |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `npm` o `node` no se reconoce (Windows)             | Cierra y vuelve a abrir PowerShell después de instalar Node.                       |
-| `Could not read package.json`                       | Estás en otra carpeta: entra a la que contiene `package.json`.                     |
-| `EBADENGINE`                                        | Usa Node 26 (con nvm: `nvm use`).                                                  |
-| `No existe backend/.env`                            | Copia `backend/.env.example` a `backend/.env`.                                     |
-| `La contraseña no coincide`                         | Revisa las contraseñas en `backend/.env`.                                          |
-| `PostgreSQL no está corriendo`                      | Inicia el servicio de PostgreSQL.                                                  |
-| `EADDRINUSE`                                        | El puerto 3000 está ocupado: cierra la otra API o cambia `PORT` en `backend/.env`. |
-| `No se pudo conectar con la API.` (en la página)    | La API no está corriendo: levántala con `npm run dev -w backend`.                  |
-| Windows pregunta por el firewall al levantar la API | Puedes cancelar: la app usa `localhost`, que funciona igual.                       |
-| `npm.ps1` no se puede cargar (Windows)              | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`                              |
+### En los dos sistemas
+
+| Mensaje                                          | Solución                                                                             |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `Could not read package.json`                    | Estás en otra carpeta: entra a la que contiene `package.json`.                       |
+| `EBADENGINE`                                     | La versión de Node no es la 26. Instálala con los pasos de tu sistema.               |
+| `No existe backend/.env`                         | Crea `backend/.env` a partir de `backend/.env.example`, con los pasos de tu sistema. |
+| `La contraseña no coincide`                      | Revisa las contraseñas en `backend/.env`.                                            |
+| `EADDRINUSE`                                     | El puerto 3000 está ocupado: cierra la otra API o cambia `PORT` en `backend/.env`.   |
+| `No se pudo conectar con la API.` (en la página) | La API no está corriendo: levántala con `npm run dev -w backend`.                    |
+
+### Solo en Linux
+
+| Mensaje                        | Solución                                                     |
+| ------------------------------ | ------------------------------------------------------------ |
+| `nvm: command not found`       | Cierra y vuelve a abrir la terminal después de instalar nvm. |
+| `PostgreSQL no está corriendo` | `sudo systemctl start postgresql`                            |
+
+### Solo en Windows
+
+| Mensaje                                 | Solución                                                                |
+| --------------------------------------- | ----------------------------------------------------------------------- |
+| `npm` o `node` no se reconoce           | Cierra y vuelve a abrir PowerShell después de instalar Node.            |
+| `npm.ps1` no se puede cargar            | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`                   |
+| `PostgreSQL no está corriendo`          | Abre PowerShell como administrador y corre `Start-Service postgresql*`. |
+| El firewall pregunta al levantar la API | Puedes cancelar: la app usa `localhost`, que funciona igual.            |

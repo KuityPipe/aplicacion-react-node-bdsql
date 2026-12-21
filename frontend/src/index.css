@@ -1,8 +1,61 @@
-/* Estilos base de la página. */
+/* Estilos base: tipografía, paleta "correo aéreo" (claro y oscuro) y fondo de la página. */
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+
 :root {
-  font-family: system-ui, sans-serif;
-  color: #1f2328;
-  background: #ffffff;
+  /* Atkinson Hyperlegible se diseñó para leerse bien con baja visión: va con el foco en accesibilidad. */
+  font-family: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  line-height: 1.5;
+  color-scheme: light dark;
+
+  --color-page: #e6edf7;
+  --color-sheet: #ffffff;
+  --color-ink: #14213d;
+  --color-ink-muted: #5a6680;
+  --color-primary: #1f4ba5;
+  --color-primary-hover: #173a82;
+  --color-primary-tint: #e8eefa;
+  --color-on-primary: #ffffff;
+  --color-danger: #c8102e;
+  --color-danger-text: #a80d26;
+  --color-danger-tint: #fdecef;
+  --color-border: #cfd8e6;
+  --color-field: #ffffff;
+  --color-field-border: #7d8aa3;
+  --color-row-hover: #f3f6fb;
+  --color-compose: #f4f7fc;
+  --color-focus: #1f4ba5;
+  --color-stripe-red: #c8102e;
+  --color-stripe-blue: #1f4ba5;
+  --shadow-sheet: 0 18px 40px -24px rgb(20 33 61 / 35%);
+
+  color: var(--color-ink);
+  background: var(--color-page);
+}
+
+/* Mismos roles, de noche. Todos los pares de texto cumplen 4.5:1 y los bordes de campo, 3:1. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-page: #0c1322;
+    --color-sheet: #15203a;
+    --color-ink: #e8eef8;
+    --color-ink-muted: #a6b4cc;
+    --color-primary: #8fb0ff;
+    --color-primary-hover: #a9c2ff;
+    --color-primary-tint: #1f2f55;
+    --color-on-primary: #0c1322;
+    --color-danger: #ff7d90;
+    --color-danger-text: #ffa3b0;
+    --color-danger-tint: #3b1d2d;
+    --color-border: #2c3b5e;
+    --color-field: #101a31;
+    --color-field-border: #7488ad;
+    --color-row-hover: #1c2948;
+    --color-compose: #1a2643;
+    --color-focus: #8fb0ff;
+    --color-stripe-red: #e23a52;
+    --color-stripe-blue: #4f7ce6;
+    --shadow-sheet: 0 18px 40px -24px rgb(0 0 0 / 60%);
+  }
 }
 
 body {

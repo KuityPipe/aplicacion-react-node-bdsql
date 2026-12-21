@@ -1,0 +1,17 @@
+# Lo que nunca entra al contexto de build: dependencias, builds, tests y, sobre todo, secretos.
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.git
+.github
+.vscode
+.venv
+tests-python
+**/coverage
+**/playwright-report
+**/test-results
+
+# De e2e solo hace falta su package.json, para que npm ci reconozca los workspaces.
+e2e/*
+!e2e/package.json

@@ -1,0 +1,70 @@
+# La app completa con un comando: docker compose up --build. La interfaz queda en http://localhost:8080.
+# Necesita un .env en la raíz con POSTGRES_PASSWORD (copia .env.example).
+name: posts
+
+services:
+  # PostgreSQL. No publica su puerto: solo la ven los otros servicios.
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD. Copia .env.example a .env y complétalo.}
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # Corre db:setup una vez y termina: rol, base y los 5 posts de prueba. Es el único que recibe la clave de postgres.
+  setup:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    command: ['node', 'scripts/db-setup.ts']
+    environment:
+      DB_HOST: db
+      DB_PORT: '5432'
+      DB_NAME: posts_db
+      DB_USER: posts_app
+      DB_PASSWORD: posts_app_local
+      DB_ADMIN_USER: postgres
+      DB_ADMIN_PASSWORD: ${POSTGRES_PASSWORD}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # La API, con el rol de mínimos privilegios. Arranca cuando setup terminó bien.
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DB_HOST: db
+      DB_PORT: '5432'
+      DB_NAME: posts_db
+      DB_USER: posts_app
+      DB_PASSWORD: posts_app_local
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        ['CMD', 'wget', '-q', '--spider', 'http://localhost:3000/api/health']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  # nginx con la interfaz compilada. Arranca cuando la API responde /api/health.
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - '8080:80'
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  db-data:

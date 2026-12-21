@@ -1,0 +1,20 @@
+{
+  // Solo revisa tipos: Playwright ejecuta los .ts por su cuenta.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023", "dom"],
+    "module": "nodenext",
+    "types": ["node"],
+    "skipLibCheck": true,
+
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+
+    /* Revisión estricta */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": ["*.ts", "tests"]
+}

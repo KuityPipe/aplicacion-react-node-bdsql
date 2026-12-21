@@ -1,29 +1,32 @@
 // Tabla de posts con sus estados, el filtro y el borrado. Toca: el store (lee y despacha removePost).
 import { useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import PostRow from './PostRow.jsx';
+import { useAppDispatch, useAppSelector } from '../../app/hooks.ts';
+import PostRow from './PostRow.tsx';
 import {
   removePost,
   selectPosts,
   selectPostsError,
   selectPostsStatus,
   selectVisiblePosts,
-} from './postsSlice.js';
+  type RemoveFailure,
+} from './postsSlice.ts';
 
 export default function PostList() {
-  const dispatch = useDispatch();
-  const allPosts = useSelector(selectPosts);
-  const posts = useSelector(selectVisiblePosts);
-  const status = useSelector(selectPostsStatus);
-  const error = useSelector(selectPostsError);
-  const [notice, setNotice] = useState(null);
+  const dispatch = useAppDispatch();
+  const allPosts = useAppSelector(selectPosts);
+  const posts = useAppSelector(selectVisiblePosts);
+  const status = useAppSelector(selectPostsStatus);
+  const error = useAppSelector(selectPostsError);
+  const [notice, setNotice] = useState<string | null>(null);
 
   /** Borra un post y deja un aviso si algo sale mal. No lanza errores. */
-  async function handleDelete(id) {
+  async function handleDelete(id: number) {
     setNotice(null);
     try {
       await dispatch(removePost(id)).unwrap();
-    } catch (failure) {
+    } catch (error) {
+      // removePost siempre rechaza con rejectWithValue, así que llega un RemoveFailure.
+      const failure = error as RemoveFailure;
       setNotice(
         failure.status === 404
           ? 'Ese post ya no existía, así que se quitó de la lista.'

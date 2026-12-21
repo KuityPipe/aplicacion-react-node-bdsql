@@ -1,18 +1,18 @@
 // Pantalla principal: filtro, lista y formulario. Toca: el store (pide la lista al cargar).
 import { useEffect } from 'react';
-import { useDispatch } from 'react-redux';
-import PostFilter from './features/posts/PostFilter.jsx';
-import PostForm from './features/posts/PostForm.jsx';
-import PostList from './features/posts/PostList.jsx';
-import { fetchPosts } from './features/posts/postsSlice.js';
+import { useAppDispatch } from './app/hooks.ts';
+import PostFilter from './features/posts/PostFilter.tsx';
+import PostForm from './features/posts/PostForm.tsx';
+import PostList from './features/posts/PostList.tsx';
+import { fetchPosts } from './features/posts/postsSlice.ts';
 import './App.css';
 
 export default function App() {
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
   // Pide la lista al cargar la vista. fetchPosts evita solo la segunda llamada.
   useEffect(() => {
-    dispatch(fetchPosts());
+    void dispatch(fetchPosts());
   }, [dispatch]);
 
   return (

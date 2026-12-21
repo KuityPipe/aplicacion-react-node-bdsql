@@ -1,0 +1,8 @@
+{
+  // Dos configuraciones: el código del navegador (app) y la config de Vite, que corre en Node.
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+}

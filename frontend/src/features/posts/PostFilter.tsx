@@ -1,14 +1,14 @@
 // Filtro por nombre: se aplica al presionar Buscar o Enter. Toca: su estado y el store (setFilter).
-import { useState } from 'react';
-import { useDispatch } from 'react-redux';
-import { setFilter } from './postsSlice.js';
+import { useState, type FormEvent } from 'react';
+import { useAppDispatch } from '../../app/hooks.ts';
+import { setFilter } from './postsSlice.ts';
 
 export default function PostFilter() {
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
   const [text, setText] = useState('');
 
   // Al ser un formulario, Enter también lo envía.
-  function handleSubmit(event) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     dispatch(setFilter(text.trim()));
   }

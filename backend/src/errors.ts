@@ -1,7 +1,8 @@
 // Errores de la API, siempre con el formato { error: { code, message } }.
 import type { ErrorRequestHandler, RequestHandler, Response } from 'express';
 
-export type ErrorCode = 'VALIDATION_ERROR' | 'NOT_FOUND' | 'INTERNAL_ERROR';
+export type ErrorCode =
+  'VALIDATION_ERROR' | 'NOT_FOUND' | 'SERVICE_UNAVAILABLE' | 'INTERNAL_ERROR';
 
 export class AppError extends Error {
   // Campos declarados aparte: Node no acepta "constructor(readonly status)" al quitar los tipos.

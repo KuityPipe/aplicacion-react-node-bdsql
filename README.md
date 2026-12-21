@@ -6,14 +6,14 @@ Challenge técnico de práctica: una aplicación para crear, listar, filtrar y e
 
 ## Qué agrega esta rama
 
-| Mejora     | Detalle                                                                                                  |
-| ---------- | -------------------------------------------------------------------------------------------------------- |
-| TypeScript | Backend y frontend. Node 26 ejecuta los `.ts` del backend directamente, sin paso de build.               |
-| Tests      | Unitarios, de integración, de componentes, end-to-end (Playwright) y de contrato de la API (pytest).     |
-| Docker     | `docker compose up --build` levanta base, API e interfaz.                                                |
-| CI         | GitHub Actions corre formato, lint, tipos, todos los tests, el build y Docker en cada push.              |
-| Seguridad  | La clave del administrador de PostgreSQL ya no está en el entorno de la API (`backend/.env.setup`).      |
-| Robustez   | `GET /api/health`, apagado ordenado ante `Ctrl+C` o `docker stop`, y un `CHECK` de la base más estricto. |
+| Mejora     | Detalle                                                                                                                                            |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript | Backend y frontend. Node 26 ejecuta los `.ts` del backend directamente, sin paso de build.                                                         |
+| Tests      | Unitarios, de integración, de componentes, end-to-end (Playwright) y de contrato de la API (pytest).                                               |
+| Docker     | `docker compose up --build` levanta base, API e interfaz.                                                                                          |
+| CI         | GitHub Actions corre formato, lint, tipos, todos los tests con cobertura, el build y Docker en cada push, y puede mandar el análisis a SonarCloud. |
+| Seguridad  | La clave del administrador de PostgreSQL ya no está en el entorno de la API (`backend/.env.setup`).                                                |
+| Robustez   | `GET /api/health`, apagado ordenado ante `Ctrl+C` o `docker stop`, y un `CHECK` de la base más estricto.                                           |
 
 ## Cómo funciona
 
@@ -304,6 +304,15 @@ Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "...
 
 `npm run test:coverage` corre los tres primeros niveles midiendo qué parte del código ejecutan, y falla si la cobertura baja de los mínimos: 90 % de líneas y sentencias, 95 % de funciones y 80 % de ramas. Hoy está sobre 96 % de líneas en el backend y en el frontend. El detalle queda en `backend/coverage/index.html` y `frontend/coverage/index.html`; ábrelos en el navegador para ver, línea por línea, qué código no prueba ningún test.
 
+### SonarCloud
+
+El CI puede mandar cada análisis a SonarCloud, que revisa bugs, código duplicado, problemas de seguridad y la cobertura. Está listo en `sonar-project.properties` y en el job `tests`, pero se activa solo cuando el repo tiene el secreto `SONAR_TOKEN`; mientras no lo tenga, el CI se salta ese paso. Para activarlo, una sola vez:
+
+1. Entra a [sonarcloud.io](https://sonarcloud.io) con tu cuenta de GitHub e importa el repo `aplicacion-react-node-bdsql`.
+2. En el proyecto, ve a Administration → Analysis Method y desactiva Automatic Analysis: el análisis lo hace el CI, que además sube la cobertura.
+3. Crea un token en My Account → Security. En GitHub, guárdalo en Settings → Secrets and variables → Actions → New repository secret, con el nombre `SONAR_TOKEN`.
+4. Revisa que `sonar.organization` y `sonar.projectKey` de `sonar-project.properties` coincidan con los de la página Information del proyecto en SonarCloud.
+
 ## Trazabilidad
 
 Cada requisito del enunciado y los tests que lo verifican:
@@ -390,5 +399,4 @@ Son los mismos en Linux y en Windows.
 
 ## Pendiente
 
-- **Migración a NestJS:** es reescribir la capa HTTP del backend. Queda para una rama propia, con estos mismos tests como red de seguridad.
-- **SonarCloud:** necesita conectar el repo a una cuenta de SonarCloud y guardar su token como secreto en GitHub.
+- **Migración a NestJS:** va en una rama aparte, `nestjs`, para que esta siga sin paso de build. Los tests de pytest y Playwright sirven de red de seguridad.

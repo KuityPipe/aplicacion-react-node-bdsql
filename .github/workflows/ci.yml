@@ -43,7 +43,7 @@ jobs:
           ruff check tests-python
 
   tests:
-    name: Tests de Vitest con cobertura
+    name: Tests de Vitest con cobertura y SonarCloud
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -66,8 +66,13 @@ jobs:
       DB_PASSWORD: posts_app_ci
       DB_ADMIN_USER: postgres
       DB_ADMIN_PASSWORD: postgres_ci
+      # Mientras el secreto SONAR_TOKEN no exista, el paso de SonarCloud se salta y el job sigue en verde.
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # SonarCloud usa el historial completo para saber qué código es nuevo.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -84,6 +89,9 @@ jobs:
             backend/coverage/
             frontend/coverage/
           retention-days: 7
+      - name: Análisis de SonarCloud
+        if: env.SONAR_TOKEN != ''
+        uses: SonarSource/sonarqube-scan-action@v9
 
   con-base:
     name: pytest y Playwright contra la app real

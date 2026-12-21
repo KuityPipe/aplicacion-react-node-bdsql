@@ -1,7 +1,10 @@
 // Arranca la API: valida la configuración, conecta a PostgreSQL y escucha el puerto.
+import type { Express } from 'express';
+import type { Server } from 'node:http';
 import pg from 'pg';
-import { createApp } from './app.js';
-import { createPostsRepository } from './posts/posts.repository.js';
+import { createApp } from './app.ts';
+import { describeError } from './errors.ts';
+import { createPostsRepository } from './posts/posts.repository.ts';
 
 const REQUIRED_VARS = [
   'DB_HOST',
@@ -9,7 +12,7 @@ const REQUIRED_VARS = [
   'DB_NAME',
   'DB_USER',
   'DB_PASSWORD',
-];
+] as const;
 
 /** Arma la configuración desde las variables de entorno. Toca: process.env. */
 function readConfig() {
@@ -30,14 +33,16 @@ function readConfig() {
 }
 
 /** Escucha el puerto y rechaza si falla, por ejemplo, si ya está en uso. */
-function listen(app, port) {
+function listen(app: Express, port: number): Promise<Server> {
   return new Promise((resolve, reject) => {
-    app.listen(port, (error) => (error ? reject(error) : resolve()));
+    const server = app.listen(port, (error) =>
+      error ? reject(error) : resolve(server),
+    );
   });
 }
 
 /** Comprueba la base y levanta el servidor. Toca: PostgreSQL y el puerto. */
-async function start() {
+async function start(): Promise<void> {
   const config = readConfig();
   const pool = new pg.Pool(config.db);
   // Sin este listener, si PostgreSQL corta una conexión inactiva, el proceso se cae.
@@ -60,8 +65,6 @@ async function start() {
 try {
   await start();
 } catch (error) {
-  console.error(
-    `No se pudo iniciar la API: ${error.message || error.code || error.name}`,
-  );
+  console.error(`No se pudo iniciar la API: ${describeError(error)}`);
   process.exitCode = 1;
 }

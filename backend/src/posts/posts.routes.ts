@@ -1,13 +1,14 @@
 // Rutas HTTP de /api/posts. Toca: la petición, la respuesta y el repositorio.
 import { Router } from 'express';
-import { AppError } from '../errors.js';
-import { validatePostId, validatePostInput } from './posts.validation.js';
+import { AppError } from '../errors.ts';
+import type { PostsRepository } from './posts.types.ts';
+import { validatePostId, validatePostInput } from './posts.validation.ts';
 
-export function createPostsRouter(postsRepository) {
+export function createPostsRouter(postsRepository: PostsRepository): Router {
   const router = Router();
 
   // GET /api/posts: todos los posts, del más antiguo al más nuevo.
-  router.get('/', async (req, res) => {
+  router.get('/', async (_req, res) => {
     const posts = await postsRepository.list();
     res.json(posts);
   });

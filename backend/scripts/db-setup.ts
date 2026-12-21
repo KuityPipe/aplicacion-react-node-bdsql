@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { codeOf, describeError } from '../src/errors.ts';
 
 const { Client } = pg;
 
@@ -15,14 +16,26 @@ const REQUIRED_VARS = [
   'DB_PASSWORD',
   'DB_ADMIN_USER',
   'DB_ADMIN_PASSWORD',
-];
+] as const;
+
+type RequiredVar = (typeof REQUIRED_VARS)[number];
+
+interface SetupConfig {
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+  adminUser: string;
+  adminPassword: string;
+}
 
 /** Lee backend/.env y valida las variables. Toca: process.env. */
-function loadConfig() {
+function loadConfig(): SetupConfig {
   try {
     process.loadEnvFile(ENV_FILE);
   } catch (error) {
-    if (error.code === 'ENOENT') {
+    if (codeOf(error) === 'ENOENT') {
       throw new Error(
         'No existe backend/.env. Cópialo desde backend/.env.example y completa las contraseñas.',
         { cause: error },
@@ -35,19 +48,21 @@ function loadConfig() {
   if (missing.length > 0) {
     throw new Error('Faltan variables en backend/.env: ' + missing.join(', '));
   }
+  // Ya se comprobó que ninguna falta: env() solo le avisa a TypeScript.
+  const env = (name: RequiredVar) => process.env[name] ?? '';
   return {
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT),
-    database: process.env.DB_NAME,
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    adminUser: process.env.DB_ADMIN_USER,
-    adminPassword: process.env.DB_ADMIN_PASSWORD,
+    host: env('DB_HOST'),
+    port: Number(env('DB_PORT')),
+    database: env('DB_NAME'),
+    user: env('DB_USER'),
+    password: env('DB_PASSWORD'),
+    adminUser: env('DB_ADMIN_USER'),
+    adminPassword: env('DB_ADMIN_PASSWORD'),
   };
 }
 
 /** Crea el rol y la base si no existen. Toca: PostgreSQL como superusuario. */
-async function ensureRoleAndDatabase(config) {
+async function ensureRoleAndDatabase(config: SetupConfig): Promise<void> {
   const admin = new Client({
     host: config.host,
     port: config.port,
@@ -86,7 +101,10 @@ async function ensureRoleAndDatabase(config) {
 }
 
 /** Ejecuta los .sql de backend/db/ en orden. Toca: archivos SQL y PostgreSQL como rol de la app. */
-async function runSqlFiles(config, files) {
+async function runSqlFiles(
+  config: SetupConfig,
+  files: string[],
+): Promise<void> {
   const client = new Client({
     host: config.host,
     port: config.port,
@@ -111,11 +129,10 @@ async function runSqlFiles(config, files) {
 }
 
 /** Traduce errores comunes a una pista. Toca: solo el error que recibe. */
-function hintFor(error) {
-  const codes = [
-    error.code,
-    ...(error.errors ?? []).map((inner) => inner.code),
-  ];
+function hintFor(error: unknown): string {
+  // AggregateError trae varios errores dentro (uno por cada dirección que probó).
+  const inner = error instanceof AggregateError ? error.errors : [];
+  const codes = [codeOf(error), ...inner.map((item) => codeOf(item))];
   if (codes.includes('ECONNREFUSED')) {
     return 'PostgreSQL no está corriendo, o DB_HOST y DB_PORT no coinciden con el servidor.';
   }
@@ -126,7 +143,7 @@ function hintFor(error) {
 }
 
 /** Ejecuta todo el proceso. Toca: loadConfig, ensureRoleAndDatabase y runSqlFiles. */
-async function setupDatabase() {
+async function setupDatabase(): Promise<void> {
   const config = loadConfig();
   await ensureRoleAndDatabase(config);
   console.log(`Rol ${config.user} y base de datos ${config.database} listos.`);
@@ -137,10 +154,7 @@ async function setupDatabase() {
 try {
   await setupDatabase();
 } catch (error) {
-  /* AggregateError puede llegar sin mensaje. */
-  console.error(
-    `No se pudo preparar la base: ${error.message || error.code || error.name}`,
-  );
+  console.error(`No se pudo preparar la base: ${describeError(error)}`);
   const hint = hintFor(error);
   if (hint) {
     console.error(`  Pista: ${hint}`);

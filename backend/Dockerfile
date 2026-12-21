@@ -15,6 +15,10 @@ RUN npm ci --workspace backend --omit=dev --no-audit --no-fund
 COPY backend/src backend/src
 COPY backend/scripts backend/scripts
 COPY backend/db backend/db
+# COPY conserva los permisos que los archivos tienen en tu disco. Si alguno no es legible
+# para todos (por ejemplo, 600), el usuario node no podría abrirlo: se corrige aquí.
+# a+rX: lectura para todos y, solo en carpetas, permiso para entrar.
+RUN chmod -R a+rX backend/src backend/scripts backend/db
 
 WORKDIR /app/backend
 ENV NODE_ENV=production

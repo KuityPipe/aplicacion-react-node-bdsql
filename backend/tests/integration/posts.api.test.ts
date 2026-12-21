@@ -3,12 +3,12 @@ import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.ts';
-import { resetDatabase } from '../../src/db/setup.ts';
+import { ensureRoleAndDatabase, resetDatabase } from '../../src/db/setup.ts';
 import { createPostsRepository } from '../../src/posts/posts.repository.ts';
 import type { Post } from '../../src/posts/posts.types.ts';
 import { testDatabase } from './test-db.ts';
 
-const { db } = testDatabase();
+const { db, admin } = testDatabase();
 const pool = new pg.Pool(db);
 const app = createApp({
   postsRepository: createPostsRepository(pool),
@@ -171,5 +171,15 @@ describe('GET /api/health', () => {
     const response = await request(app).get('/api/health');
 
     expect(response.status).toBe(200);
+  });
+});
+
+describe('preparación de la base (db:setup)', () => {
+  it('se puede correr dos veces seguidas sin error: es idempotente', async () => {
+    await ensureRoleAndDatabase(db, admin);
+    await ensureRoleAndDatabase(db, admin);
+    await resetDatabase(db);
+
+    expect(await rowsInDatabase()).toHaveLength(5);
   });
 });

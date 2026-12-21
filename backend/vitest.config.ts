@@ -3,6 +3,16 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // npm run test:coverage: qué partes de src/ ejecutan los tests. lcov es el formato que lee SonarCloud.
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      // server.ts solo arranca la app: lo ejercitan Playwright y pytest, que corren la API de verdad.
+      exclude: ['src/server.ts'],
+      reporter: ['text', 'html', 'lcov'],
+      // Si la cobertura baja de estos porcentajes, npm run test:coverage falla (y el CI también).
+      thresholds: { lines: 90, statements: 90, functions: 95, branches: 80 },
+    },
     projects: [
       {
         test: {

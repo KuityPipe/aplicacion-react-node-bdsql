@@ -1,10 +1,12 @@
 // ESLint del backend: reglas de JavaScript y, en los .ts, reglas que usan los tipos.
 import js from '@eslint/js';
-import { defineConfig } from 'eslint/config';
+import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
+  // coverage tiene los reportes generados por npm run test:coverage.
+  globalIgnores(['coverage']),
   {
     files: ['**/*.{js,ts}'],
     extends: [js.configs.recommended],

@@ -1,6 +1,14 @@
 // Lectura de la configuración desde variables de entorno.
-import { describe, expect, it } from 'vitest';
-import { readAdminConfig, readDbConfig, readPort } from '../../src/config.ts';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  loadEnvFiles,
+  readAdminConfig,
+  readDbConfig,
+  readPort,
+} from '../../src/config.ts';
 
 const dbEnv = {
   DB_HOST: 'localhost',
@@ -49,5 +57,33 @@ describe('readPort', () => {
 
   it('usa PORT si está definido', () => {
     expect(readPort({ PORT: '3100' })).toBe(3100);
+  });
+});
+
+describe('loadEnvFiles', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'env-test-'));
+
+  afterEach(() => {
+    delete process.env.TEST_FROM_FILE;
+    delete process.env.TEST_ALREADY_SET;
+  });
+
+  it('carga las variables de un archivo e ignora los que no existen', () => {
+    const file = join(folder, 'uno.env');
+    writeFileSync(file, 'TEST_FROM_FILE=desde-archivo\n');
+
+    loadEnvFiles([join(folder, 'no-existe.env'), file]);
+
+    expect(process.env.TEST_FROM_FILE).toBe('desde-archivo');
+  });
+
+  it('no pisa una variable que ya estaba definida (así Docker y CI mandan)', () => {
+    const file = join(folder, 'dos.env');
+    writeFileSync(file, 'TEST_ALREADY_SET=desde-archivo\n');
+    process.env.TEST_ALREADY_SET = 'desde-afuera';
+
+    loadEnvFiles([file]);
+
+    expect(process.env.TEST_ALREADY_SET).toBe('desde-afuera');
   });
 });

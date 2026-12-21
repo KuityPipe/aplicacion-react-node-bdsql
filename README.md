@@ -2,7 +2,7 @@
 
 Challenge técnico de práctica: una aplicación para crear, listar, filtrar y eliminar posts (nombre y descripción), con React y Redux en el frontend, una API JSON en Node.js y PostgreSQL como base de datos.
 
-> **Rama `mejora`:** la misma aplicación de `main`, con TypeScript, 122 tests automatizados en cinco niveles, Docker Compose y CI en GitHub Actions. La versión base, tal como pide el enunciado, está en la rama `main`.
+> **Rama `mejora`:** la misma aplicación de `main`, con TypeScript, 132 tests automatizados en cinco niveles, cobertura medida, Docker Compose y CI en GitHub Actions. La versión base, tal como pide el enunciado, está en la rama `main`.
 
 ## Qué agrega esta rama
 
@@ -292,13 +292,17 @@ Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "...
 
 | Nivel               | Herramienta                     | Tests | Qué prueba                                                          | Comando                               |
 | ------------------- | ------------------------------- | ----- | ------------------------------------------------------------------- | ------------------------------------- |
-| Unitarios (backend) | Vitest y supertest              | 54    | Validación, configuración y capa HTTP con un repositorio en memoria | `npm run test:unit -w backend`        |
-| Integración         | Vitest, supertest y PostgreSQL  | 12    | La API contra una base real, `posts_test`                           | `npm run test:integration -w backend` |
+| Unitarios (backend) | Vitest y supertest              | 63    | Validación, configuración y capa HTTP con un repositorio en memoria | `npm run test:unit -w backend`        |
+| Integración         | Vitest, supertest y PostgreSQL  | 13    | La API contra una base real, `posts_test`                           | `npm run test:integration -w backend` |
 | Componentes         | Vitest, Testing Library y jsdom | 24    | La pantalla completa con una API falsa                              | `npm run test -w frontend`            |
 | End-to-end          | Playwright (Chromium)           | 9     | Interfaz, API y base reales, con la base `posts_e2e`                | `npm run test:e2e`                    |
 | Contrato de la API  | pytest y requests               | 23    | La API desde afuera, como cualquier cliente HTTP                    | `pytest tests-python`                 |
 
 `npm test` corre los tres primeros niveles. Ningún test toca `posts_db`: integración y E2E usan sus propias bases, y pytest borra los posts que crea.
+
+### Cobertura
+
+`npm run test:coverage` corre los tres primeros niveles midiendo qué parte del código ejecutan, y falla si la cobertura baja de los mínimos: 90 % de líneas y sentencias, 95 % de funciones y 80 % de ramas. Hoy está sobre 96 % de líneas en el backend y en el frontend. El detalle queda en `backend/coverage/index.html` y `frontend/coverage/index.html`; ábrelos en el navegador para ver, línea por línea, qué código no prueba ningún test.
 
 ## Trazabilidad
 
@@ -338,6 +342,7 @@ Son los mismos en Linux y en Windows.
 | `npm run dev -w frontend`             | Levanta la interfaz en `http://localhost:5173`.    |
 | `npm run build -w frontend`           | Revisa tipos y genera la versión de producción.    |
 | `npm test`                            | Tests unitarios, de integración y de componentes.  |
+| `npm run test:coverage`               | Los mismos tests, con cobertura y mínimos.         |
 | `npm run test:unit -w backend`        | Solo los unitarios del backend, sin base de datos. |
 | `npm run test:integration -w backend` | Solo los de integración, contra `posts_test`.      |
 | `npm run test:e2e`                    | Tests end-to-end con Playwright.                   |

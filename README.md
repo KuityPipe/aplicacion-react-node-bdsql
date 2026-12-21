@@ -2,40 +2,47 @@
 
 Challenge técnico de práctica: una aplicación para crear, listar, filtrar y eliminar posts (nombre y descripción), con React y Redux en el frontend, una API JSON en Node.js y PostgreSQL como base de datos.
 
-> **Estado:** versión base completa en la rama `main`. Las mejoras (Docker, TypeScript, tests automatizados y CI) irán en una rama aparte.
+> **Rama `mejora`:** la misma aplicación de `main`, con TypeScript, 122 tests automatizados en cinco niveles, Docker Compose y CI en GitHub Actions. La versión base, tal como pide el enunciado, está en la rama `main`.
+
+## Qué agrega esta rama
+
+| Mejora     | Detalle                                                                                                  |
+| ---------- | -------------------------------------------------------------------------------------------------------- |
+| TypeScript | Backend y frontend. Node 26 ejecuta los `.ts` del backend directamente, sin paso de build.               |
+| Tests      | Unitarios, de integración, de componentes, end-to-end (Playwright) y de contrato de la API (pytest).     |
+| Docker     | `docker compose up --build` levanta base, API e interfaz.                                                |
+| CI         | GitHub Actions corre formato, lint, tipos, todos los tests, el build y Docker en cada push.              |
+| Seguridad  | La clave del administrador de PostgreSQL ya no está en el entorno de la API (`backend/.env.setup`).      |
+| Robustez   | `GET /api/health`, apagado ordenado ante `Ctrl+C` o `docker stop`, y un `CHECK` de la base más estricto. |
 
 ## Cómo funciona
 
 ```mermaid
 flowchart LR
-  N["Navegador<br>React + Redux"] -->|"pide /api/posts"| V["Vite :5173<br>sirve la interfaz"]
+  N["Navegador<br>React + Redux"] -->|"pide /api/posts"| V["Vite :5173 en desarrollo<br>nginx :8080 en Docker"]
   V -->|"reenvía /api"| A["API Express :3000<br>valida y responde JSON"]
   A -->|"SQL con parámetros"| D[("PostgreSQL<br>posts_db")]
 ```
-
-Para ejecutarla, en este orden:
-
-1. `npm run db:setup` deja la base lista con los datos de prueba.
-2. `npm run dev -w backend` levanta la API.
-3. `npm run dev -w frontend` levanta la interfaz, que se abre en `http://localhost:5173`.
 
 Al cargar la página, la lista se pide una sola vez. Crear y eliminar envían un `POST` o un `DELETE`, y la pantalla se actualiza con la respuesta, sin volver a pedir la lista. El filtro trabaja sobre la lista que ya está en el navegador.
 
 ## Requisitos
 
-| Herramienta | Versión             |
-| ----------- | ------------------- |
-| Node.js     | 26                  |
-| npm         | 11 (viene con Node) |
-| PostgreSQL  | 18                  |
+| Herramienta | Versión             | Para qué                          |
+| ----------- | ------------------- | --------------------------------- |
+| Node.js     | 26                  | La app y sus tests                |
+| npm         | 11 (viene con Node) | Dependencias y scripts            |
+| PostgreSQL  | 18                  | La base de datos                  |
+| Python      | 3.13                | Solo para los tests con pytest    |
+| Docker      | Engine o Desktop    | Solo para levantar todo en Docker |
 
-Sigue solo la sección de tu sistema: [Linux (Ubuntu)](#linux-ubuntu) o [Windows (PowerShell)](#windows-powershell).
+Sigue solo la sección de tu sistema: [Linux (Ubuntu)](#linux-ubuntu) o [Windows (PowerShell)](#windows-powershell). Para Docker, ve a [Docker](#docker).
 
 ## Linux (Ubuntu)
 
 Todos los comandos van en la terminal.
 
-### 1. Instalar Node.js y PostgreSQL
+### 1. Instalar Node.js, PostgreSQL y Python
 
 Instala nvm, el administrador de versiones de Node:
 
@@ -49,7 +56,7 @@ Cierra la terminal, ábrela de nuevo y sigue:
 nvm install 26
 node -v                                         # Debe decir v26.x
 npm -v                                          # Debe decir 11.x
-sudo apt install -y postgresql
+sudo apt install -y postgresql python3-venv
 sudo -u postgres psql -c '\password postgres'   # Elige la contraseña del usuario postgres
 pg_lsclusters                                   # La columna Status debe decir online
 ```
@@ -59,15 +66,16 @@ pg_lsclusters                                   # La columna Status debe decir o
 Entra a la carpeta del proyecto, la que contiene `package.json`, y corre:
 
 ```bash
-nvm use                                # Usa la versión de .nvmrc
-npm ci                                 # Instala las versiones exactas del lockfile
-cp backend/.env.example backend/.env
+nvm use                                            # Usa la versión de .nvmrc
+npm ci                                             # Instala las versiones exactas del lockfile
+cp backend/.env.example backend/.env               # Conexión de la API
+cp backend/.env.setup.example backend/.env.setup   # Administrador, solo para db:setup
 ```
 
-Abre `backend/.env`, completa `DB_ADMIN_PASSWORD` con la contraseña del usuario `postgres` y guarda. En nano se guarda con `Ctrl+O` y Enter, y se sale con `Ctrl+X`. Ese archivo no se sube al repo.
+Abre `backend/.env.setup`, completa `DB_ADMIN_PASSWORD` con la contraseña del usuario `postgres` y guarda. En nano se guarda con `Ctrl+O` y Enter, y se sale con `Ctrl+X`. Ninguno de los dos archivos se sube al repo.
 
 ```bash
-nano backend/.env
+nano backend/.env.setup
 ```
 
 Después crea la base. Puedes repetirlo cuando quieras volver a los 5 posts de prueba:
@@ -94,16 +102,41 @@ npm run dev -w frontend
 
 Abre `http://localhost:5173` en el navegador.
 
+### 4. Correr los tests
+
+Unitarios, de integración y de componentes (necesitan PostgreSQL corriendo):
+
+```bash
+npm test
+```
+
+End-to-end con Playwright. La primera vez instala Chromium, y te pide la clave de sudo para las librerías del sistema:
+
+```bash
+npx playwright install --with-deps chromium
+npm run test:e2e
+```
+
+Contrato de la API con pytest. Necesitan la API corriendo (`npm run dev -w backend` en otra terminal):
+
+```bash
+python3 -m venv .venv                         # Solo la primera vez
+source .venv/bin/activate                     # En cada terminal nueva
+pip install -r tests-python/requirements.txt  # Solo la primera vez
+pytest tests-python
+```
+
 ## Windows (PowerShell)
 
 Todos los comandos van en PowerShell.
 
-### 1. Instalar Node.js y PostgreSQL
+### 1. Instalar Node.js, PostgreSQL y Python
 
-1. Instala Node.js 26, o descarga el instalador de [nodejs.org](https://nodejs.org):
+1. Instala Node.js 26 y Python 3.13, o descarga los instaladores de [nodejs.org](https://nodejs.org) y [python.org](https://www.python.org/downloads/windows/):
 
    ```powershell
    winget install --id OpenJS.NodeJS.LTS -e
+   winget install --id Python.Python.3.13 -e
    ```
 
 2. Cierra PowerShell, ábrelo de nuevo y comprueba las versiones:
@@ -111,9 +144,10 @@ Todos los comandos van en PowerShell.
    ```powershell
    node -v
    npm -v
+   py --version
    ```
 
-   Deben salir `v26.x` y `11.x`. Si `npm` responde que la ejecución de scripts está deshabilitada, permite los scripts locales (se hace una sola vez) y vuelve a probar:
+   Deben salir `v26.x`, `11.x` y `Python 3.13.x`. Si `npm` responde que la ejecución de scripts está deshabilitada, permite los scripts locales (se hace una sola vez) y vuelve a probar:
 
    ```powershell
    Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
@@ -132,14 +166,15 @@ Todos los comandos van en PowerShell.
 En el Explorador, entra a la carpeta del proyecto, la que contiene `package.json`. Si descargaste el zip, suele quedar una carpeta dentro de otra: entra a la de adentro. Haz clic derecho dentro de la carpeta, elige "Abrir en Terminal" y corre:
 
 ```powershell
-npm ci                                          # Instala las versiones exactas del lockfile
-Copy-Item backend\.env.example backend\.env
+npm ci                                                      # Instala las versiones exactas del lockfile
+Copy-Item backend\.env.example backend\.env                 # Conexión de la API
+Copy-Item backend\.env.setup.example backend\.env.setup     # Administrador, solo para db:setup
 ```
 
-Abre `backend\.env`, completa `DB_ADMIN_PASSWORD` con la contraseña del usuario `postgres`, guarda y cierra el Bloc de notas. Ese archivo no se sube al repo.
+Abre `backend\.env.setup`, completa `DB_ADMIN_PASSWORD` con la contraseña del usuario `postgres`, guarda y cierra el Bloc de notas. Ninguno de los dos archivos se sube al repo.
 
 ```powershell
-notepad backend\.env
+notepad backend\.env.setup
 ```
 
 Después crea la base. Puedes repetirlo cuando quieras volver a los 5 posts de prueba:
@@ -166,6 +201,66 @@ npm run dev -w frontend
 
 Abre `http://localhost:5173` en el navegador.
 
+### 4. Correr los tests
+
+Unitarios, de integración y de componentes (necesitan PostgreSQL corriendo):
+
+```powershell
+npm test
+```
+
+End-to-end con Playwright. La primera vez instala Chromium:
+
+```powershell
+npx playwright install chromium
+npm run test:e2e
+```
+
+Contrato de la API con pytest. Necesitan la API corriendo (`npm run dev -w backend` en otra terminal):
+
+```powershell
+py -m venv .venv                              # Solo la primera vez
+.venv\Scripts\Activate.ps1                    # En cada terminal nueva
+pip install -r tests-python\requirements.txt  # Solo la primera vez
+pytest tests-python
+```
+
+## Docker
+
+Levanta la base, la API y la interfaz sin instalar Node ni PostgreSQL. Cada `docker compose up` vuelve a los 5 posts de prueba. La clave de `postgres` del contenedor va en un `.env` en la raíz, que no se sube al repo.
+
+### En Linux
+
+Instala Docker Engine siguiendo [docs.docker.com/engine/install/ubuntu](https://docs.docker.com/engine/install/ubuntu/). En la carpeta del proyecto:
+
+```bash
+cp .env.example .env
+nano .env                        # Inventa una clave para POSTGRES_PASSWORD
+docker compose up --build        # La interfaz queda en http://localhost:8080
+```
+
+Para apagar todo y borrar la base del contenedor, en otra terminal:
+
+```bash
+docker compose down --volumes
+```
+
+### En Windows
+
+Instala Docker Desktop siguiendo [docs.docker.com/desktop/setup/install/windows-install](https://docs.docker.com/desktop/setup/install/windows-install/) y ábrelo. En la carpeta del proyecto:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env                     # Inventa una clave para POSTGRES_PASSWORD
+docker compose up --build        # La interfaz queda en http://localhost:8080
+```
+
+Para apagar todo y borrar la base del contenedor, en otra terminal:
+
+```powershell
+docker compose down --volumes
+```
+
 ## Uso
 
 - **Listar:** la lista completa se pide una sola vez cada vez que se carga la página.
@@ -175,61 +270,120 @@ Abre `http://localhost:5173` en el navegador.
 
 ## API
 
-| Método   | Ruta             | Respuesta                                                |
-| -------- | ---------------- | -------------------------------------------------------- |
-| `GET`    | `/api/posts`     | `200` con todos los posts, del más antiguo al más nuevo. |
-| `POST`   | `/api/posts`     | `201` con el post creado.                                |
-| `DELETE` | `/api/posts/:id` | `200` con el post borrado.                               |
+| Método   | Ruta             | Respuesta                                                 |
+| -------- | ---------------- | --------------------------------------------------------- |
+| `GET`    | `/api/posts`     | `200` con todos los posts, del más antiguo al más nuevo.  |
+| `POST`   | `/api/posts`     | `201` con el post creado.                                 |
+| `DELETE` | `/api/posts/:id` | `200` con el post borrado.                                |
+| `GET`    | `/api/health`    | `200` si la API y la base responden; `503` si la base no. |
 
 Cuerpo del `POST`: `{ "nombre": "Mi post", "descripcion": "Hola" }`. Los dos campos son obligatorios, se guardan sin espacios en los bordes y admiten hasta 100 y 500 caracteres.
 
 Los errores siempre tienen la forma `{ "error": { "code": "...", "message": "..." } }`:
 
-| Código             | Estado        | Cuándo                                                   |
-| ------------------ | ------------- | -------------------------------------------------------- |
-| `VALIDATION_ERROR` | `400` o `413` | Datos o id inválidos, o cuerpo mal formado o muy grande. |
-| `NOT_FOUND`        | `404`         | El post o la ruta no existen.                            |
-| `INTERNAL_ERROR`   | `500`         | Falla del servidor o de la base de datos.                |
+| Código                | Estado        | Cuándo                                                   |
+| --------------------- | ------------- | -------------------------------------------------------- |
+| `VALIDATION_ERROR`    | `400` o `413` | Datos o id inválidos, o cuerpo mal formado o muy grande. |
+| `NOT_FOUND`           | `404`         | El post o la ruta no existen.                            |
+| `SERVICE_UNAVAILABLE` | `503`         | La base de datos no responde (solo `/api/health`).       |
+| `INTERNAL_ERROR`      | `500`         | Falla del servidor o de la base de datos.                |
+
+## Tests
+
+| Nivel               | Herramienta                     | Tests | Qué prueba                                                          | Comando                               |
+| ------------------- | ------------------------------- | ----- | ------------------------------------------------------------------- | ------------------------------------- |
+| Unitarios (backend) | Vitest y supertest              | 54    | Validación, configuración y capa HTTP con un repositorio en memoria | `npm run test:unit -w backend`        |
+| Integración         | Vitest, supertest y PostgreSQL  | 12    | La API contra una base real, `posts_test`                           | `npm run test:integration -w backend` |
+| Componentes         | Vitest, Testing Library y jsdom | 24    | La pantalla completa con una API falsa                              | `npm run test -w frontend`            |
+| End-to-end          | Playwright (Chromium)           | 9     | Interfaz, API y base reales, con la base `posts_e2e`                | `npm run test:e2e`                    |
+| Contrato de la API  | pytest y requests               | 23    | La API desde afuera, como cualquier cliente HTTP                    | `pytest tests-python`                 |
+
+`npm test` corre los tres primeros niveles. Ningún test toca `posts_db`: integración y E2E usan sus propias bases, y pytest borra los posts que crea.
+
+## Trazabilidad
+
+Cada requisito del enunciado y los tests que lo verifican:
+
+| Requisito                                                     | Dónde está                              | Tests que lo verifican                                                                                               |
+| ------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| App React con Redux para posts (nombre, descripción)          | `frontend/src/features/posts/`          | Componentes: todo `App.test.tsx` y `postsSlice.test.ts`                                                              |
+| Insertar                                                      | `PostForm.tsx`, `POST /api/posts`       | Componentes "crear", unitarios e integración de `POST`, pytest `TestCreatePost`, E2E "crea un post"                  |
+| Eliminar                                                      | `PostList.tsx`, `DELETE /api/posts/:id` | Componentes "eliminar", unitarios e integración de `DELETE`, pytest `TestDeletePost`, E2E "elimina" y "otra pestaña" |
+| Listar                                                        | `PostList.tsx`, `GET /api/posts`        | Componentes "listar", integración `GET`, pytest `TestListPosts`, E2E "posts de prueba"                               |
+| Filtrar por nombre localmente                                 | `selectVisiblePosts` en `postsSlice.ts` | Componentes "filtrar", `postsSlice.test.ts`, E2E "filtra… sin volver a llamar a la API"                              |
+| Estructura Formulario, Filtro y Lista                         | `PostForm`, `PostFilter`, `PostList`    | Componentes y E2E, que los encuentran por su rol y su etiqueta                                                       |
+| API JSON: crear y eliminar devuelven el post, listar todos    | `backend/src/posts/posts.routes.ts`     | Unitarios `app.test.ts`, integración y pytest                                                                        |
+| PostgreSQL                                                    | `backend/db/schema.sql`                 | Integración, incluidas las restricciones `CHECK` y `varchar` sin pasar por la API                                    |
+| Una sola llamada a la lista por carga de la vista             | `condition` de `fetchPosts`             | Componentes "pide la lista una sola vez… StrictMode", E2E "una sola vez por cada carga"                              |
+| Nombres: JSON y JS en camelCase, snake_case donde corresponde | Todo el código                          | ESLint y Prettier; los tests en Python usan snake_case, como Ruby                                                    |
+
+## Decisiones técnicas
+
+- **TypeScript 6 y no 7.** TypeScript 7 es el compilador reescrito en Go, y typescript-eslint todavía exige una versión menor que 6.1.
+- **Sin build en el backend.** Node 26 quita los tipos y ejecuta el `.ts`. Por eso solo se usa sintaxis que se puede borrar (`erasableSyntaxOnly`) y `tsc` solo revisa tipos.
+- **Clave del administrador aparte.** `backend/.env.setup` solo lo lee `db:setup`; la API trabaja con el rol `posts_app`, de mínimos privilegios. En Docker pasa lo mismo: solo el servicio `setup` recibe la clave.
+- **Tests contra una base real.** Un repositorio en memoria no detecta ids generados, restricciones ni problemas de codificación. Integración y E2E usan bases propias para no borrar datos de desarrollo.
+- **Sin reintentos en Playwright.** Un test que a veces falla se arregla; reintentarlo esconde el problema.
+- **E2E sobre el build de producción.** Playwright prueba lo que se entrega (`vite build` y `vite preview`), en puertos propios.
+- **`setup` como servicio de una sola vez en Docker.** La API arranca solo si la base quedó lista (`service_completed_successfully`) y nginx solo si la API responde `/api/health`.
 
 ## Scripts
 
 Son los mismos en Linux y en Windows.
 
-| Comando                     | Qué hace                                            |
-| --------------------------- | --------------------------------------------------- |
-| `npm run db:setup`          | Prepara la base de datos local.                     |
-| `npm run dev -w backend`    | Levanta la API y la reinicia al guardar cambios.    |
-| `npm run dev -w frontend`   | Levanta la interfaz en `http://localhost:5173`.     |
-| `npm run build -w frontend` | Genera la versión de producción en `frontend/dist`. |
-| `npm run lint`              | Revisa el código con ESLint.                        |
-| `npm run format`            | Formatea el código con Prettier.                    |
-| `npm run format:check`      | Comprueba el formato sin cambiar nada.              |
+| Comando                               | Qué hace                                           |
+| ------------------------------------- | -------------------------------------------------- |
+| `npm run db:setup`                    | Prepara la base de datos local.                    |
+| `npm run dev -w backend`              | Levanta la API y la reinicia al guardar cambios.   |
+| `npm run dev -w frontend`             | Levanta la interfaz en `http://localhost:5173`.    |
+| `npm run build -w frontend`           | Revisa tipos y genera la versión de producción.    |
+| `npm test`                            | Tests unitarios, de integración y de componentes.  |
+| `npm run test:unit -w backend`        | Solo los unitarios del backend, sin base de datos. |
+| `npm run test:integration -w backend` | Solo los de integración, contra `posts_test`.      |
+| `npm run test:e2e`                    | Tests end-to-end con Playwright.                   |
+| `npm run typecheck`                   | Revisa los tipos de todos los workspaces.          |
+| `npm run lint`                        | Revisa el código con ESLint.                       |
+| `npm run format`                      | Formatea el código con Prettier.                   |
+| `npm run format:check`                | Comprueba el formato sin cambiar nada.             |
 
 ## Problemas frecuentes
 
 ### En los dos sistemas
 
-| Mensaje                                          | Solución                                                                             |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------ |
-| `Could not read package.json`                    | Estás en otra carpeta: entra a la que contiene `package.json`.                       |
-| `EBADENGINE`                                     | La versión de Node no es la 26. Instálala con los pasos de tu sistema.               |
-| `No existe backend/.env`                         | Crea `backend/.env` a partir de `backend/.env.example`, con los pasos de tu sistema. |
-| `La contraseña no coincide`                      | Revisa las contraseñas en `backend/.env`.                                            |
-| `EADDRINUSE`                                     | El puerto 3000 está ocupado: cierra la otra API o cambia `PORT` en `backend/.env`.   |
-| `No se pudo conectar con la API.` (en la página) | La API no está corriendo: levántala con `npm run dev -w backend`.                    |
+| Mensaje                                          | Solución                                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| `Could not read package.json`                    | Estás en otra carpeta: entra a la que contiene `package.json`.                                |
+| `EBADENGINE`                                     | La versión de Node no es la 26. Instálala con los pasos de tu sistema.                        |
+| `Faltan variables: ... En local van en ...`      | Crea el archivo que indica el mensaje a partir de su `.example`, con los pasos de tu sistema. |
+| `La contraseña no coincide`                      | Revisa `DB_ADMIN_PASSWORD` en `backend/.env.setup` y `DB_PASSWORD` en `backend/.env`.         |
+| `EADDRINUSE`                                     | El puerto 3000 está ocupado: cierra la otra API o cambia `PORT` en `backend/.env`.            |
+| `No se pudo conectar con la API.` (en la página) | La API no está corriendo: levántala con `npm run dev -w backend`.                             |
+| `No se pudo preparar la base de pruebas`         | Los tests de integración necesitan PostgreSQL corriendo y `backend/.env.setup` completo.      |
+| `Executable doesn't exist` (Playwright)          | Falta Chromium: instálalo con el comando de Playwright de tu sistema.                         |
+| `http://localhost:3100 is already used`          | Quedó una corrida E2E abierta, o algo usa los puertos 3100 o 4173: ciérralo.                  |
+| `La API no responde en http://localhost:3000`    | pytest necesita la API: levántala con `npm run dev -w backend`.                               |
+| `Falta POSTGRES_PASSWORD` (Docker)               | Crea el `.env` de la raíz a partir de `.env.example`.                                         |
 
 ### Solo en Linux
 
-| Mensaje                        | Solución                                                     |
-| ------------------------------ | ------------------------------------------------------------ |
-| `nvm: command not found`       | Cierra y vuelve a abrir la terminal después de instalar nvm. |
-| `PostgreSQL no está corriendo` | `sudo systemctl start postgresql`                            |
+| Mensaje                             | Solución                                                     |
+| ----------------------------------- | ------------------------------------------------------------ |
+| `nvm: command not found`            | Cierra y vuelve a abrir la terminal después de instalar nvm. |
+| `PostgreSQL no está corriendo`      | `sudo systemctl start postgresql`                            |
+| `ensurepip is not available` (venv) | `sudo apt install -y python3-venv`                           |
+| `permission denied ... docker.sock` | `sudo usermod -aG docker $USER` y vuelve a iniciar sesión.   |
 
 ### Solo en Windows
 
-| Mensaje                                 | Solución                                                                |
-| --------------------------------------- | ----------------------------------------------------------------------- |
-| `npm` o `node` no se reconoce           | Cierra y vuelve a abrir PowerShell después de instalar Node.            |
-| `npm.ps1` no se puede cargar            | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`                   |
-| `PostgreSQL no está corriendo`          | Abre PowerShell como administrador y corre `Start-Service postgresql*`. |
-| El firewall pregunta al levantar la API | Puedes cancelar: la app usa `localhost`, que funciona igual.            |
+| Mensaje                                       | Solución                                                                |
+| --------------------------------------------- | ----------------------------------------------------------------------- |
+| `npm`, `node` o `py` no se reconoce           | Cierra y vuelve a abrir PowerShell después de instalarlos.              |
+| `npm.ps1` o `Activate.ps1` no se puede cargar | `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`                   |
+| `PostgreSQL no está corriendo`                | Abre PowerShell como administrador y corre `Start-Service postgresql*`. |
+| El firewall pregunta al levantar la API       | Puedes cancelar: la app usa `localhost`, que funciona igual.            |
+| `docker` no responde                          | Abre Docker Desktop y espera a que diga que está corriendo.             |
+
+## Pendiente
+
+- **Migración a NestJS:** es reescribir la capa HTTP del backend. Queda para una rama propia, con estos mismos tests como red de seguridad.
+- **SonarCloud:** necesita conectar el repo a una cuenta de SonarCloud y guardar su token como secreto en GitHub.
